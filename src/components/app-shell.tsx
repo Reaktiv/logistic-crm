@@ -1,0 +1,113 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { LoadSheet } from "@/components/load-sheet";
+import { getSupabase } from "@/lib/supabase/client";
+import { startRealtime, stopRealtime } from "@/lib/realtime";
+import { openLoadSheet, useApp } from "@/lib/store";
+import { cn } from "@/lib/utils";
+
+const NAV = [
+  { href: "/", label: "Update Board" },
+  { href: "/loads", label: "Loads" },
+  { href: "/dispatchers", label: "Dispatchers" },
+];
+const SETTINGS_NAV = [
+  { href: "/settings/companies", label: "Companies" },
+  { href: "/settings/drivers", label: "Drivers" },
+  { href: "/settings/dispatchers", label: "Dispatchers" },
+  { href: "/settings/general", label: "General" },
+];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const ready = useApp((s) => s.ready);
+
+  useEffect(() => {
+    void startRealtime();
+    return () => stopRealtime();
+  }, []);
+
+  return (
+    <div className="flex h-full">
+      <Sidebar />
+      <main className="min-w-0 flex-1 overflow-auto bg-white">
+        {!ready && <p className="p-6 text-sm text-muted-foreground">Loading…</p>}
+        <div hidden={!ready}>{children}</div>
+      </main>
+      <LoadSheet />
+    </div>
+  );
+}
+
+function Sidebar() {
+  const pathname = usePathname();
+  const link = (href: string, label: string, nested = false) => {
+    const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+    return (
+      <Link
+        key={href}
+        href={href}
+        className={cn(
+          "block rounded-md px-2.5 py-1.5 text-sm text-neutral-700 hover:bg-neutral-200/60",
+          nested && "pl-5",
+          active && "bg-neutral-200 font-medium text-neutral-950",
+        )}
+      >
+        {label}
+      </Link>
+    );
+  };
+
+  return (
+    <aside className="flex w-48 shrink-0 flex-col border-r bg-neutral-50">
+      <div className="px-4 pt-4 pb-3 text-sm font-semibold tracking-tight">Dispatch CRM</div>
+      <div className="px-3 pb-3">
+        <Button className="w-full justify-start gap-1.5" onClick={() => openLoadSheet()}>
+          <Plus className="size-4" /> Add load
+        </Button>
+      </div>
+      <nav className="flex-1 space-y-0.5 overflow-auto px-3">
+        {NAV.map((n) => link(n.href, n.label))}
+        <div className="px-2.5 pt-4 pb-1 text-xs font-medium text-neutral-500">Settings</div>
+        {SETTINGS_NAV.map((n) => link(n.href, n.label, true))}
+      </nav>
+      <div className="space-y-2 border-t px-4 py-3">
+        <ConnectionIndicator />
+        <button
+          type="button"
+          className="text-sm text-neutral-600 underline-offset-2 hover:text-neutral-950 hover:underline"
+          onClick={async () => {
+            stopRealtime();
+            await getSupabase().auth.signOut();
+            window.location.assign("/login");
+          }}
+        >
+          Logout
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+function ConnectionIndicator() {
+  const connection = useApp((s) => s.connection);
+  const screens = useApp((s) => s.screens);
+  const live = connection === "live";
+  return (
+    <div className="text-xs text-neutral-600" data-testid="connection" data-state={connection}>
+      <div className="flex items-center gap-1.5">
+        <span className={cn("size-2 rounded-full", live ? "bg-green-600" : "animate-pulse bg-amber-500")} />
+        <span className="font-medium">{live ? "Live" : connection === "connecting" ? "Connecting…" : "Reconnecting…"}</span>
+      </div>
+      {live && (
+        <div className="mt-0.5 text-neutral-500">
+          {screens} {screens === 1 ? "screen" : "screens"} online
+        </div>
+      )}
+    </div>
+  );
+}

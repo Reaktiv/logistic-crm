@@ -128,3 +128,184 @@
     @apply font-sans;
   }
 }
+/* ---------------------------------------------------------------------------
+   Update Board — styled as a copy of the team's Google Sheet
+   --------------------------------------------------------------------------- */
+.sheet {
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  color: #000;
+  background: #fff;
+}
+.sheet td,
+.sheet th {
+  position: relative;
+  height: 22px;
+  padding: 0 3px;
+  border: 1px solid #e1e1e1;
+  text-align: center;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* black stats band (rows 1-2 of the sheet) */
+.sheet .band td {
+  background: #000;
+  border-color: #000;
+  color: #fff;
+  font-size: 14px;
+}
+/* blue column header + company section rows */
+.sheet .head th,
+.sheet .section td {
+  background: #0b5394;
+  border-color: #0b5394;
+  color: #fff;
+  font-size: 14px;
+}
+.sheet .head th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 24px;
+}
+.sheet .section td {
+  height: 22px;
+}
+.sheet td.notes {
+  background: #990000;
+  color: #fff;
+}
+.sheet td.money-low {
+  color: #ff0000;
+}
+.sheet td.money-ok {
+  color: #34a853;
+}
+.sheet td.home-soon {
+  background: #fff2cc;
+  color: #b45f06;
+}
+.sheet td.home-late {
+  background: #f4cccc;
+  color: #990000;
+}
+.sheet tr.stale td:not(.notes) {
+  color: #9a9a9a;
+}
+.sheet tr.stale td .pill-wrap,
+.sheet tr.stale td.notes {
+  opacity: 0.55;
+}
+.sheet td.updated {
+  font-weight: 400;
+  font-size: 12px;
+  color: #666;
+}
+
+/* in-cell text input: looks like plain cell text until focused */
+.sheet .cell-input {
+  display: block;
+  width: 100%;
+  height: 20px;
+  padding: 0 2px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  text-overflow: ellipsis;
+}
+.sheet td:focus-within {
+  overflow: visible;
+  box-shadow: inset 0 0 0 2px #1a73e8;
+  z-index: 2;
+}
+.sheet td.notes:focus-within {
+  box-shadow: inset 0 0 0 2px #fff;
+}
+/* another screen is focused on / typing in this cell */
+.sheet td[data-remote] {
+  box-shadow: inset 0 0 0 2px var(--remote-color);
+  z-index: 1;
+}
+.sheet td[data-remote]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 6px;
+  background: var(--remote-color);
+}
+.sheet .cell-button {
+  display: block;
+  width: 100%;
+  height: 20px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet .cell-button .rel {
+  margin-left: 6px;
+  font-weight: 400;
+  font-size: 11px;
+  color: #777;
+}
+
+/* Sheets-style dropdown chips */
+.pill-wrap {
+  position: relative;
+  display: block;
+  height: 17px;
+  border-radius: 9999px;
+  font-size: 12px;
+}
+.pill-wrap::after {
+  content: "";
+  position: absolute;
+  right: 5px;
+  top: 6px;
+  border: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  pointer-events: none;
+}
+.pill-wrap select {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 17px;
+  padding: 0 14px 0 4px;
+  border: 0;
+  border-radius: 9999px;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: 700 12px Arial, Helvetica, sans-serif;
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
+}
+.pill-wrap select:focus-visible {
+  box-shadow: 0 0 0 2px #1a73e8;
+}
+.pill-wrap option {
+  background: #fff;
+  color: #000;
+}
+.pill-on_the_way { background: #0a53a8; color: #bfe1f6; }
+.pill-covered { background: #11734b; color: #d4edbc; }
+.pill-home { background: #bfe1f6; color: #0a53a8; }
+.pill-ready_today { background: #473822; color: #ffe5a0; }
+.pill-not_ready { background: #ffe5a0; color: #473821; }
+.pill-no { background: #ffc8aa; color: #753800; }
+.pill-yes { background: #d4edbc; color: #11734b; }
