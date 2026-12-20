@@ -1,0 +1,286 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/native-select";
+import { applyDbChange } from "@/lib/data";
+import { getSupabase } from "@/lib/supabase/client";
+
+type Row = { id: string } & Record<string, unknown>;
+
+export type FieldDef = {
+  key: string;
+  label: string;
+  type: "text" | "number" | "integer" | "checkbox" | "select";
+  required?: boolean;
+  /** empty input is stored as NULL */
+  nullable?: boolean;
+  options?: { value: string; label: string }[];
+  defaultValue?: string | boolean;
+  /** how the value is shown in the table (defaults to the raw value) */
+  render?: (row: Row) => React.ReactNode;
+  align?: "right";
+};
+
+type TableName = "companies" | "dispatchers" | "drivers";
+
+/** Simple CRUD table + dialog used by all three Settings pages. */
+export function CrudTable({
+  table,
+  title,
+  singular,
+  fields,
+  rows,
+  toolbar,
+}: {
+  table: TableName;
+  title: string;
+  singular: string;
+  fields: FieldDef[];
+  rows: Row[];
+  toolbar?: React.ReactNode;
+}) {
+  const [editing, setEditing] = useState<Row | "new" | null>(null);
+  const [deleting, setDeleting] = useState<Row | null>(null);
+
+  async function remove(row: Row) {
+    const { error } = await getSupabase().from(table).delete().eq("id", row.id);
+    if (error) {
+      toast.error(
+        error.code === "23503"
+          ? `${String(row.name)} is used by existing drivers or loads. Set it to inactive instead.`
+          : error.message,
+      );
+    } else {
+      applyDbChange({ table, operation: "DELETE", record: null, old_record: row });
+      toast.success(`${String(row.name)} deleted`);
+    }
+    setDeleting(null);
+  }
+
+  return (
+    <div className="p-3">
+      <div className="mb-2 flex items-center gap-2">
+        <h1 className="text-base font-semibold">{title}</h1>
+        {toolbar}
+        <Button size="sm" className="ml-auto" onClick={() => setEditing("new")}>
+          Add {singular}
+        </Button>
+      </div>
+      <table className="grid-table" data-testid={`settings-${table}`}>
+        <thead>
+          <tr>
+            {fields.map((f) => (
+              <th key={f.key} className={f.align === "right" ? "num" : undefined}>
+                {f.label}
+              </th>
+            ))}
+            <th className="w-0" />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id} data-row={String(row.name)} className={row.is_active === false ? "muted" : undefined}>
+              {fields.map((f) => (
+                <td key={f.key} className={f.align === "right" ? "num" : undefined}>
+                  {f.render
+                    ? f.render(row)
+                    : f.type === "checkbox"
+                      ? row[f.key]
+                        ? "Yes"
+                        : "No"
+                      : f.type === "select"
+                        ? (f.options?.find((o) => o.value === row[f.key])?.label ?? "")
+                        : String(row[f.key] ?? "")}
+                </td>
+              ))}
+              <td>
+                <div className="flex gap-1">
+                  <Button size="xs" variant="outline" onClick={() => setEditing(row)}>
+                    Edit
+                  </Button>
+                  <Button size="xs" variant="ghost" className="text-red-600" onClick={() => setDeleting(row)}>
+                    Delete
+                  </Button>
+                </div>
+              </td>
+            </tr>
+          ))}
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={fields.length + 1} className="py-6! text-center! text-neutral-500">
+                Nothing here yet.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+
+      <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent className="sm:max-w-md">
+          {editing !== null && (
+            <RowForm
+              key={editing === "new" ? "new" : editing.id}
+              table={table}
+              singular={singular}
+              fields={fields}
+              row={editing === "new" ? null : editing}
+              onDone={() => setEditing(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Delete {String(deleting?.name ?? "")}?</DialogTitle>
+            <DialogDescription>
+              This cannot be undone. Anything with history (drivers, loads) cannot be deleted — set it to inactive instead.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleting(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={() => deleting && void remove(deleting)}>
+              Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function RowForm({
+  table,
+  singular,
+  fields,
+  row,
+  onDone,
+}: {
+  table: TableName;
+  singular: string;
+  fields: FieldDef[];
+  row: Row | null;
+  onDone: () => void;
+}) {
+  const [values, setValues] = useState<Record<string, string | boolean>>(() =>
+    Object.fromEntries(
+      fields.map((f) => {
+        const v = row ? row[f.key] : f.defaultValue;
+        return [f.key, f.type === "checkbox" ? Boolean(v ?? false) : v == null ? "" : String(v)];
+      }),
+    ),
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const payload: Record<string, unknown> = {};
+    for (const f of fields) {
+      const v = values[f.key];
+      if (f.type === "checkbox") {
+        payload[f.key] = v;
+        continue;
+      }
+      const text = String(v).trim();
+      if (!text) {
+        if (f.required) return setError(`${f.label} is required`);
+        payload[f.key] = f.nullable || f.type === "text" ? null : 0;
+        continue;
+      }
+      if (f.type === "number" || f.type === "integer") {
+        const ok = f.type === "integer" ? /^-?\d+$/.test(text) : /^\d+(\.\d+)?$/.test(text);
+        if (!ok) return setError(`${f.label}: numbers only`);
+        // telegram ids can exceed JS safe integers: send big integers as text, Postgres casts them
+        payload[f.key] = f.type === "integer" && text.length > 15 ? text : Number(text);
+      } else {
+        payload[f.key] = text;
+      }
+    }
+    setSaving(true);
+    setError(null);
+    const sb = getSupabase();
+    const { data, error } = row
+      ? await sb.from(table).update(payload as never).eq("id", row.id).select().single()
+      : await sb.from(table).insert(payload as never).select().single();
+    setSaving(false);
+    if (error) {
+      setError(error.code === "23505" ? "That name (or Telegram ID) is already used." : error.message);
+      return;
+    }
+    applyDbChange({ table, operation: row ? "UPDATE" : "INSERT", record: data as Row, old_record: row });
+    toast.success(`${String((data as Row).name)} saved`);
+    onDone();
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-3" noValidate>
+      <DialogHeader>
+        <DialogTitle>{row ? `Edit ${singular}` : `Add ${singular}`}</DialogTitle>
+      </DialogHeader>
+      {fields.map((f) => {
+        const id = `f-${f.key}`;
+        if (f.type === "checkbox") {
+          return (
+            <label key={f.key} className="flex items-center gap-2 text-sm">
+              <input
+                id={id}
+                type="checkbox"
+                className="size-4"
+                checked={Boolean(values[f.key])}
+                onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.checked }))}
+              />
+              {f.label}
+            </label>
+          );
+        }
+        return (
+          <div key={f.key} className="space-y-1">
+            <Label htmlFor={id} className="text-xs text-neutral-600">
+              {f.label}
+            </Label>
+            {f.type === "select" ? (
+              <NativeSelect id={id} value={String(values[f.key])} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}>
+                <option value="">—</option>
+                {f.options?.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </NativeSelect>
+            ) : (
+              <Input
+                id={id}
+                autoComplete="off"
+                inputMode={f.type === "text" ? undefined : "decimal"}
+                value={String(values[f.key])}
+                onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+              />
+            )}
+          </div>
+        );
+      })}
+      {error && (
+        <p role="alert" className="text-sm text-red-600">
+          {error}
+        </p>
+      )}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={saving}>
+          {saving ? "Saving…" : "Save"}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
