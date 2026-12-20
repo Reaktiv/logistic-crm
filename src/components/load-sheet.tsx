@@ -1,0 +1,442 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronsUpDown } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { NativeSelect } from "@/components/native-select";
+import { applyDbChange } from "@/lib/data";
+import { money, toLocalInput, zonedToMs } from "@/lib/format";
+import { sendDone, sendTyping } from "@/lib/realtime";
+import { byOrder, closeLoadSheet, useApp } from "@/lib/store";
+import { getSupabase } from "@/lib/supabase/client";
+import { LOAD_STATUSES, TIMEZONES, type Load, type LoadStatus } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+/** Side sheet used for both "+ Add load" and editing a load from the Loads page. */
+export function LoadSheet() {
+  const { open, loadId } = useApp((s) => s.loadSheet);
+  const [session, setSession] = useState(0);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open && !wasOpen.current) setSession((n) => n + 1); // fresh form every time it opens
+    wasOpen.current = open;
+  }, [open]);
+
+  return (
+    <Sheet open={open} onOpenChange={(o) => !o && closeLoadSheet()}>
+      <SheetContent className="w-full gap-0 overflow-y-auto data-[side=right]:sm:max-w-md">
+        <SheetHeader className="border-b">
+          <SheetTitle>{loadId ? "Edit load" : "Add load"}</SheetTitle>
+          <SheetDescription>
+            {loadId ? "Changes appear on every open screen." : "Book a load exactly as it shows on Relay."}
+          </SheetDescription>
+        </SheetHeader>
+        {open && <LoadForm key={`${loadId ?? "new"}-${session}`} loadId={loadId} />}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+type FormState = {
+  load_id: string;
+  driver_id: string;
+  dispatcher_id: string;
+  pickup_local: string;
+  pickup_tz: string;
+  pickup_location: string;
+  dropoff_local: string;
+  dropoff_tz: string;
+  dropoff_location: string;
+  miles: string;
+  rate: string;
+  status: LoadStatus;
+};
+
+const SHARED_FIELDS = ["load_id", "pickup_location", "dropoff_location", "miles", "rate"] as const;
+
+function initialState(load: Load | undefined): FormState {
+  if (!load) {
+    return {
+      load_id: "",
+      driver_id: "",
+      dispatcher_id: "",
+      pickup_local: "",
+      pickup_tz: "America/New_York",
+      pickup_location: "",
+      dropoff_local: "",
+      dropoff_tz: "America/New_York",
+      dropoff_location: "",
+      miles: "",
+      rate: "",
+      status: "booked",
+    };
+  }
+  return {
+    load_id: load.load_id,
+    driver_id: load.driver_id,
+    dispatcher_id: load.dispatcher_id,
+    pickup_local: toLocalInput(load.pickup_at, load.pickup_tz),
+    pickup_tz: load.pickup_tz,
+    pickup_location: load.pickup_location,
+    dropoff_local: toLocalInput(load.dropoff_at, load.dropoff_tz),
+    dropoff_tz: load.dropoff_tz,
+    dropoff_location: load.dropoff_location,
+    miles: String(load.miles),
+    rate: String(load.rate),
+    status: load.status,
+  };
+}
+
+const isNumber = (v: string) => /^\d+(\.\d+)?$/.test(v.trim());
+
+function LoadForm({ loadId }: { loadId: string | null }) {
+  const load = useApp((s) => (loadId ? s.loads[loadId] : undefined));
+  const drivers = useApp((s) => s.drivers);
+  const companies = useApp((s) => s.companies);
+  const dispatchers = useApp((s) => s.dispatchers);
+
+  const [f, setF] = useState<FormState>(() => initialState(load));
+  const [duplicate, setDuplicate] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
+  // Live typing on a shared (existing) row: other screens see in-progress values.
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
+    setF((prev) => ({ ...prev, [key]: value }));
+    if (loadId && (SHARED_FIELDS as readonly string[]).includes(key)) {
+      sendTyping("loads", loadId, key, String(value));
+    }
+  };
+  useEffect(() => {
+    if (!loadId) return;
+    return () => SHARED_FIELDS.forEach((field) => sendDone("loads", loadId, field));
+  }, [loadId]);
+
+  // Live duplicate check (the database is the judge).
+  useEffect(() => {
+    const id = f.load_id.trim();
+    if (!id) {
+      setDuplicate(false);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      const { data } = await getSupabase().rpc("load_id_exists", {
+        p_load_id: id,
+        ...(loadId ? { p_exclude_id: loadId } : {}),
+      });
+      if (!cancelled) setDuplicate(Boolean(data));
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [f.load_id, loadId]);
+
+  const driver = drivers[f.driver_id];
+  const company = driver ? companies[driver.company_id] : undefined;
+  const dispatcher = dispatchers[f.dispatcher_id];
+
+  const miles = isNumber(f.miles) ? Number(f.miles) : NaN;
+  const rate = isNumber(f.rate) ? Number(f.rate) : NaN;
+  const rpm = miles > 0 && rate > 0 ? rate / miles : null;
+  // Preview only. Existing loads keep their snapshot % unless the dispatcher changes.
+  const pct =
+    load && load.dispatcher_id === f.dispatcher_id ? load.commission_pct : (dispatcher?.commission_pct ?? null);
+  const commission = rate > 0 && pct != null ? (rate * pct) / 100 : null;
+
+  const errors: Partial<Record<keyof FormState, string>> = {};
+  if (!f.load_id.trim()) errors.load_id = "Load ID is required";
+  else if (duplicate) errors.load_id = "This load already exists";
+  if (!f.driver_id) errors.driver_id = "Choose a driver";
+  if (!f.dispatcher_id) errors.dispatcher_id = "Choose a dispatcher";
+  if (!f.pickup_local) errors.pickup_local = "Pickup date & time is required";
+  if (!f.pickup_location.trim()) errors.pickup_location = "Pickup location is required";
+  if (!f.dropoff_local) errors.dropoff_local = "Drop-off date & time is required";
+  else if (f.pickup_local && zonedToMs(f.dropoff_local, f.dropoff_tz) <= zonedToMs(f.pickup_local, f.pickup_tz))
+    errors.dropoff_local = "Drop-off must be after pickup";
+  if (!f.dropoff_location.trim()) errors.dropoff_location = "Drop-off location is required";
+  if (!isNumber(f.miles) || miles <= 0) errors.miles = "Numbers only, greater than 0";
+  if (!isNumber(f.rate) || rate <= 0) errors.rate = "Numbers only, e.g. 2528.75";
+  const valid = Object.keys(errors).length === 0;
+  // "already exists" and "after pickup" show as soon as they are known; the rest after Save.
+  const show = (key: keyof FormState) =>
+    submitted || errors[key] === "This load already exists" || errors[key] === "Drop-off must be after pickup"
+      ? errors[key]
+      : (key === "miles" || key === "rate") && f[key] && errors[key]
+        ? errors[key]
+        : undefined;
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitted(true);
+    setError(null);
+    if (!valid) return;
+    setSaving(true);
+    const args = {
+      p_load_id: f.load_id.trim(),
+      p_driver_id: f.driver_id,
+      p_pickup_local: f.pickup_local,
+      p_pickup_tz: f.pickup_tz,
+      p_pickup_location: f.pickup_location,
+      p_dropoff_local: f.dropoff_local,
+      p_dropoff_tz: f.dropoff_tz,
+      p_dropoff_location: f.dropoff_location,
+      p_miles: miles,
+      p_rate: rate,
+      p_dispatcher_id: f.dispatcher_id,
+    };
+    const sb = getSupabase();
+    const { data, error } = loadId
+      ? await sb.rpc("update_load", { ...args, p_id: loadId, p_status: f.status })
+      : await sb.rpc("add_load", args);
+    setSaving(false);
+    if (error) {
+      if (error.message.includes("already exists")) setDuplicate(true);
+      setError(error.message);
+      toast.error(error.message);
+      return;
+    }
+    // Show it on this screen right away; every other screen gets it from the database broadcast.
+    applyDbChange({
+      table: "loads",
+      operation: loadId ? "UPDATE" : "INSERT",
+      record: data as unknown as Record<string, unknown>,
+      old_record: (load as unknown as Record<string, unknown>) ?? null,
+    });
+    toast.success(loadId ? `Load ${args.p_load_id} updated` : `Load ${args.p_load_id} added`);
+    closeLoadSheet();
+  }
+
+  const tzOptions = (current: string) =>
+    TIMEZONES.some((t) => t.value === current)
+      ? TIMEZONES
+      : [...TIMEZONES, { label: current, value: current }];
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-1 flex-col" noValidate>
+      <div className="flex-1 space-y-3 p-4">
+        <Field label="Load ID" htmlFor="load_id" error={show("load_id")}>
+          <Input
+            id="load_id"
+            autoFocus={!loadId}
+            autoComplete="off"
+            placeholder="115TB8G9H"
+            value={f.load_id}
+            aria-invalid={Boolean(show("load_id"))}
+            onChange={(e) => set("load_id", e.target.value)}
+          />
+        </Field>
+
+        <Field label="Driver" error={show("driver_id")}>
+          <DriverPicker
+            value={f.driver_id}
+            invalid={Boolean(show("driver_id"))}
+            onChange={(id) => {
+              const d = drivers[id];
+              // dispatcher is pre-filled with the driver's assigned dispatcher (can be changed)
+              setF((prev) => ({ ...prev, driver_id: id, dispatcher_id: d?.dispatcher_id ?? prev.dispatcher_id }));
+            }}
+          />
+        </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Company" htmlFor="company">
+            <Input id="company" readOnly tabIndex={-1} value={company?.name ?? ""} placeholder="from driver" className="bg-neutral-50" />
+          </Field>
+          <Field label="Dispatcher" htmlFor="dispatcher" error={show("dispatcher_id")}>
+            <NativeSelect id="dispatcher" value={f.dispatcher_id} onChange={(e) => set("dispatcher_id", e.target.value)}>
+              <option value="">—</option>
+              {Object.values(dispatchers)
+                .filter((d) => d.is_active || d.id === f.dispatcher_id)
+                .sort(byOrder)
+                .map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+            </NativeSelect>
+          </Field>
+        </div>
+
+        <div className="grid grid-cols-[1fr_5.5rem] gap-3">
+          <Field label="Pickup date & time" htmlFor="pickup_local" error={show("pickup_local")}>
+            <Input id="pickup_local" type="datetime-local" value={f.pickup_local} onChange={(e) => set("pickup_local", e.target.value)} />
+          </Field>
+          <Field label="Timezone" htmlFor="pickup_tz">
+            <NativeSelect id="pickup_tz" value={f.pickup_tz} onChange={(e) => set("pickup_tz", e.target.value)}>
+              {tzOptions(f.pickup_tz).map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+        </div>
+        <Field label="Pickup location" htmlFor="pickup_location" error={show("pickup_location")}>
+          <Input id="pickup_location" placeholder="City, ST" value={f.pickup_location} onChange={(e) => set("pickup_location", e.target.value)} />
+        </Field>
+
+        <div className="grid grid-cols-[1fr_5.5rem] gap-3">
+          <Field label="Drop-off date & time" htmlFor="dropoff_local" error={show("dropoff_local")}>
+            <Input id="dropoff_local" type="datetime-local" value={f.dropoff_local} aria-invalid={Boolean(show("dropoff_local"))} onChange={(e) => set("dropoff_local", e.target.value)} />
+          </Field>
+          <Field label="Timezone" htmlFor="dropoff_tz">
+            <NativeSelect id="dropoff_tz" value={f.dropoff_tz} onChange={(e) => set("dropoff_tz", e.target.value)}>
+              {tzOptions(f.dropoff_tz).map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+        </div>
+        <Field label="Drop-off location" htmlFor="dropoff_location" error={show("dropoff_location")}>
+          <Input id="dropoff_location" placeholder="City, ST" value={f.dropoff_location} onChange={(e) => set("dropoff_location", e.target.value)} />
+        </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Miles" htmlFor="miles" error={show("miles")}>
+            <Input id="miles" inputMode="decimal" autoComplete="off" placeholder="1194" value={f.miles} aria-invalid={Boolean(show("miles"))} onChange={(e) => set("miles", e.target.value)} />
+          </Field>
+          <Field label="Rate $" htmlFor="rate" error={show("rate")}>
+            <Input id="rate" inputMode="decimal" autoComplete="off" placeholder="9000.00" value={f.rate} aria-invalid={Boolean(show("rate"))} onChange={(e) => set("rate", e.target.value)} />
+          </Field>
+        </div>
+
+        {loadId && (
+          <Field label="Status" htmlFor="status">
+            <NativeSelect id="status" value={f.status} onChange={(e) => set("status", e.target.value as LoadStatus)}>
+              {LOAD_STATUSES.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+        )}
+
+        <dl className="grid grid-cols-2 gap-3 rounded-lg border bg-neutral-50 px-3 py-2 text-sm">
+          <div>
+            <dt className="text-xs text-muted-foreground">$/mile</dt>
+            <dd className="font-medium tabular-nums" data-testid="preview-rpm">{rpm != null ? money(rpm) : "—"}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Commission{pct != null ? ` (${pct}%)` : ""}</dt>
+            <dd className="font-medium tabular-nums" data-testid="preview-commission">{commission != null ? money(commission) : "—"}</dd>
+          </div>
+        </dl>
+
+        {error && (
+          <p role="alert" className="text-sm text-red-600">
+            {error}
+          </p>
+        )}
+      </div>
+
+      <div className="sticky bottom-0 flex justify-end gap-2 border-t bg-white p-4">
+        <Button type="button" variant="outline" onClick={closeLoadSheet}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={saving || duplicate}>
+          {saving ? "Saving…" : loadId ? "Save changes" : "Save load"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function Field({
+  label,
+  htmlFor,
+  error,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={htmlFor} className="text-xs text-neutral-600">
+        {label}
+      </Label>
+      {children}
+      {error && <p className="text-xs text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+/** Searchable driver select, grouped by company. */
+function DriverPicker({ value, invalid, onChange }: { value: string; invalid?: boolean; onChange: (id: string) => void }) {
+  const drivers = useApp((s) => s.drivers);
+  const companies = useApp((s) => s.companies);
+  const [open, setOpen] = useState(false);
+
+  const groups = useMemo(() => {
+    const list = Object.values(drivers).filter((d) => d.is_active || d.id === value);
+    return Object.values(companies)
+      .sort(byOrder)
+      .map((c) => ({ company: c, drivers: list.filter((d) => d.company_id === c.id).sort(byOrder) }))
+      .filter((g) => g.drivers.length);
+  }, [drivers, companies, value]);
+
+  const selected = drivers[value];
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            aria-label="Driver"
+            aria-invalid={invalid}
+            className={cn(
+              "flex h-8 w-full items-center justify-between rounded-lg border border-input bg-white px-2.5 text-left text-sm outline-none",
+              "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive",
+            )}
+          />
+        }
+      >
+        <span className={cn("truncate", !selected && "text-muted-foreground")}>
+          {selected ? selected.name : "Search driver…"}
+        </span>
+        <ChevronsUpDown className="size-3.5 shrink-0 opacity-50" />
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-(--anchor-width) min-w-72 p-0">
+        <Command>
+          <CommandInput placeholder="Search driver or company…" />
+          <CommandList>
+            <CommandEmpty>No driver found.</CommandEmpty>
+            {groups.map((g) => (
+              <CommandGroup key={g.company.id} heading={g.company.name}>
+                {g.drivers.map((d) => (
+                  <CommandItem
+                    key={d.id}
+                    value={`${d.name} ${g.company.name}`}
+                    data-checked={d.id === value}
+                    onSelect={() => {
+                      onChange(d.id);
+                      setOpen(false);
+                    }}
+                  >
+                    <span className="truncate">{d.name}</span>
+                    {d.is_team && <span className="rounded bg-neutral-200 px-1 text-[10px] font-medium">TEAM</span>}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
