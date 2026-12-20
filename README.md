@@ -1,36 +1,241 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Dispatch CRM (Amazon Relay) — Phase 1
 
-## Getting Started
+Internal web app for a trucking dispatch team. It replaces two Google Sheets:
 
-First, run the development server:
+- **Update Board** — live driver status board (styled as a copy of the original sheet)
+- **Loads** — weekly loads table, plus a per-dispatcher weekly summary
+
+Everything is **realtime, Google-Sheets style**: a change on one screen — even a single typed
+character — shows on every other open screen without a refresh.
+
+Stack: Next.js (App Router) + TypeScript + Tailwind + shadcn/ui · Supabase (Postgres, Auth,
+Realtime, RLS) · Zustand.
+
+---
+
+## 1. Local setup
+
+Requirements: Node 20+, Docker (for the local Supabase stack).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run db:start                 # starts local Supabase (first run downloads images)
+npx supabase status -o env       # prints ANON_KEY and SERVICE_ROLE_KEY
+cp .env.example .env.local       # paste the two keys, choose the shared login password
+npm run db:reset                 # migrations + seed data + creates the shared login
+npm run dev                      # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Sign in with `SHARED_LOGIN_EMAIL` / `SHARED_LOGIN_PASSWORD` from `.env.local`.
+Supabase Studio (table editor, logs) runs at http://127.0.0.1:54323.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Environment variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Used by | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | browser + server | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | browser + server | public key; it can do nothing without signing in |
+| `SUPABASE_SERVICE_ROLE_KEY` | `npm run create-user` only | admin key. **Never** expose it to the browser. The web app itself does not need it |
+| `SHARED_LOGIN_EMAIL`, `SHARED_LOGIN_PASSWORD` | `npm run create-user`, e2e test | the one shared account |
 
-## Learn More
+### Scripts
 
-To learn more about Next.js, take a look at the following resources:
+| Command | What it does |
+| --- | --- |
+| `npm run dev` / `build` / `start` | Next.js |
+| `npm run db:start` / `db:stop` | local Supabase stack |
+| `npm run db:reset` | re-apply all migrations, seed, re-create the shared login |
+| `npm run db:types` | regenerate `src/lib/database.types.ts` from the schema |
+| `npm run create-user` | create the shared login, or change its password |
+| `npm run test:db` | database logic tests (pgTAP) |
+| `npm run test:e2e` | Playwright realtime test (two browser contexts) |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 2. The shared login
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+There are no user profiles or roles in this phase: the whole team signs in with **one** email +
+password. Public sign-up is disabled, so the account can only be created with the service role:
 
-## Deploy on Vercel
+```bash
+# create it, or change the password later (same command)
+SHARED_LOGIN_EMAIL=dispatch@yourcompany.com SHARED_LOGIN_PASSWORD='new-strong-password' npm run create-user
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+(Values are read from `.env.local` when not passed inline. You can also do this in the Supabase
+dashboard: *Authentication → Users*.) Sessions are long-lived — office computers stay signed in
+until someone presses **Logout**. To sign everyone out, change the password and use
+*Authentication → Users → Sign out user* in the dashboard.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Later, per-user accounts can be added without touching existing data: `dispatchers.user_id`,
+`loads.created_by`, `driver_status_log.changed_by` and `load_log.changed_by` already exist
+(nullable, filled from `auth.uid()`).
+
+## 3. Tests
+
+```bash
+npm run test:db     # 48 pgTAP assertions
+npm run test:e2e    # needs the local stack running + seeded (npm run db:reset)
+```
+
+- **Database** (`supabase/tests/database`): week assignment (Sunday start, timezone edge around
+  midnight, business-timezone change), commission snapshot, duplicate load ID (case / whitespace
+  variants), cancelled loads excluded from totals, the driver-status trigger, and the scheduled job.
+- **E2E** (`e2e/realtime.spec.ts`): two browser contexts — a character typed in a notes cell in A
+  appears in B in under 1 second (typically 20–40 ms locally); a load added in A appears on B's
+  Update Board and Loads page without reload. The test leaves one `E2E…` load behind; `npm run db:reset` cleans up.
+
+## 4. Deploy (Vercel + Supabase)
+
+1. **Supabase**: create a project, then
+   ```bash
+   npx supabase link --project-ref <ref>
+   npx supabase db push            # applies supabase/migrations (do NOT run seed.sql in production)
+   ```
+   The migrations enable `pg_cron` and schedule the status job themselves.
+2. **Supabase dashboard**
+   - *Authentication → Sign In / Providers*: turn **off** "Allow new users to sign up".
+   - *Realtime → Settings*: turn **off** "Allow public access" so only private (authorized) channels work.
+3. **Shared login**: run `npm run create-user` with the production URL + service role key (see §2).
+4. **Vercel**: import the repo, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   (the service role key is not needed by the web app), deploy.
+5. Add companies, dispatchers and drivers under **Settings**, and check **Settings → General**
+   (business timezone, default commission).
+
+## 5. How it works
+
+### Business rules live in Postgres
+
+The web app (and the future bot) only call tables / views / RPCs; React contains no business logic.
+
+| Rule | Where |
+| --- | --- |
+| Business timezone + default commission | `settings` (single row) — *Settings → General* |
+| Week = Sunday 00:00 → Saturday 23:59 in the business timezone; a load belongs to the week of its pickup | `week_start_for()` — the one definition; `loads.week_start` is filled by trigger and recomputed if the timezone changes |
+| Commission % snapshot on each load | `loads_before_write` trigger → `loads.commission_pct`; `commission` and `rpm` are generated columns |
+| Duplicate load ID | `loads.load_id_norm` (uppercase, whitespace removed) is unique → error `This load already exists` (SQLSTATE `23505`) |
+| Company auto-filled from driver, dispatcher defaults to the driver's | `loads_before_write` trigger |
+| "Load saved" → driver becomes Covered / Prebook, PU location, ready time | `loads_after_insert_driver` trigger |
+| Status automation over time | `run_status_job()` every 5 min via `pg_cron` |
+| Totals (cancelled loads excluded) | views `v_driver_board`, `v_dispatcher_week` |
+| Audit trail | `driver_status_log`, `load_log` (triggers) |
+| Access | RLS: `authenticated` = full access, `anon` = nothing; Realtime topic `crm` is private |
+
+### Status automation (kept deliberately simple)
+
+When a load is **added** (booked / in transit, drop-off still ahead): driver → `covered`,
+`prebook = true`, `pu_location` = pickup, `ready_at` / `ready_tz` = drop-off. Back-filled loads that
+are already delivered / cancelled / TONU do not touch the board. A driver who is currently rolling
+on another in-transit load stays `on_the_way` (the new load is their prebook).
+
+Every 5 minutes `run_status_job()`:
+
+1. **Pickup passed** — load `booked → in_transit`; driver `covered → on_the_way`.
+2. **Drop-off passed** — load `in_transit → delivered`; driver's `current_location` = drop-off location, then
+   - no next load: driver → `ready_today`, `prebook = false`, PU location cleared;
+   - next load booked: driver → `covered`, PU location / ready time point at the next load.
+3. **Drop-off is today** (business timezone) with nothing else booked — driver `on_the_way → ready_today`
+   (this is what "Ready (today) trucks" counts).
+
+Manual overrides always win: steps 1–2 fire once per load and only move a driver out of a status the
+automation itself set (a driver marked Home / Not Ready stays that way). Cancelling a load does not
+roll the driver back — fix the board by hand. Run the job manually with `select public.run_status_job();`.
+
+### Realtime
+
+One **private** Supabase Realtime channel, topic `crm`:
+
+| Layer | Mechanism | Events |
+| --- | --- | --- |
+| Live typing (ephemeral) | Broadcast, client → clients, ≤ 1 message / 50 ms per cell | `cell_typing` `{table,row_id,field,value,user}`, `cell_done`, `cell_focus` |
+| Committed data | **Broadcast from Database** (`realtime.broadcast_changes` triggers on `drivers`, `loads`, `companies`, `dispatchers`, `settings`) | `INSERT` / `UPDATE` / `DELETE` with `{table, record, old_record}` |
+| Who is online / focused where | Presence (one entry per browser tab: random id + color) | `sync` |
+
+- Text cells save 400 ms after typing stops and on blur; selects save immediately. Writes are
+  optimistic and roll back with a toast on failure.
+- Conflicts: every save updates only the edited field (field-level last-write-wins); stale events are
+  dropped by `updated_at`. A cell you are typing in is never overwritten by incoming updates, and a
+  cell someone else is in shows their colored outline.
+- Rows live in a Zustand store keyed by id; an event patches one row and each cell subscribes to its
+  own field, so nothing else re-renders. The table is never refetched on an event.
+- On reconnect / tab wake-up the visible data is resynced once, then live events continue. The
+  sidebar shows **Live / Reconnecting…** and the number of screens online.
+- Supabase limits Presence to 5 calls per client per 30 s, so focus changes are sent instantly as a
+  `cell_focus` broadcast and Presence follows a few seconds later (it is the source of truth for
+  screens that join later and for screens that leave).
+
+### Project layout
+
+```
+supabase/migrations/   schema, triggers, views, RPCs, RLS, realtime, pg_cron job
+supabase/seed.sql      demo data (local only)
+supabase/tests/        pgTAP tests
+src/proxy.ts           auth gate (redirects signed-out visitors to /login)
+src/lib/data.ts        snapshot, in-place patches, optimistic writes
+src/lib/realtime.ts    channel, typing broadcast, presence, reconnect
+src/lib/store.ts       Zustand store (rows keyed by id)
+src/components/board/  Update Board
+src/components/loads/  Loads page          src/components/load-sheet.tsx  Add / edit load form
+src/components/dispatchers/, settings/
+e2e/                   Playwright test
+```
+
+## 6. Connecting the Telegram bot
+
+The bot (Python, aiogram) runs separately and talks to the **same Supabase database**. It needs no
+business logic of its own — it calls the same RPCs and views as the web app, and every write it makes
+is pushed to all open screens automatically (the broadcast is a database trigger).
+
+**Connection.** Use the project URL + **service role key** on the bot server (`supabase-py`), or a
+direct Postgres connection. The service role bypasses RLS, so keep the key on the server only.
+
+**Who is talking.** Put each dispatcher's Telegram user id in *Settings → Dispatchers → Telegram ID*
+(`dispatchers.telegram_id`, unique). On every message:
+
+```python
+d = sb.table("dispatchers").select("id,name,is_active").eq("telegram_id", message.from_user.id).maybe_single().execute()
+if not d or not d.data or not d.data["is_active"]:
+    return await message.answer("You are not registered as a dispatcher.")
+dispatcher_id = d.data["id"]
+```
+
+**What to call.**
+
+| Bot feature | Use |
+| --- | --- |
+| Book a load | RPC `add_load(p_load_id, p_driver_id, p_pickup_local, p_pickup_tz, p_pickup_location, p_dropoff_local, p_dropoff_tz, p_dropoff_location, p_miles, p_rate, p_dispatcher_id)` |
+| "Is this ID already booked?" | RPC `load_id_exists(p_load_id)` |
+| Edit / cancel a load | RPC `update_load(p_id, …, p_status)` |
+| Driver list, statuses, Current vs Required | view `v_driver_board` (filter `dispatcher_id` for "my drivers") |
+| Change a driver's status / locations / notes | `update drivers set … where id = …` (status fields only) |
+| Set ready time | RPC `set_driver_ready(p_driver_id, p_ready_local, p_ready_tz)` (`null` time = unknown) |
+| Weekly loads | view `v_weekly_loads` (filter `week_start`, `dispatcher_id`, `driver_id`) |
+| "My week": loads, miles, gross, commission | view `v_dispatcher_week` (filter `dispatcher_id`, `week_start`) |
+| Current week's Sunday | RPC `current_week_start()` |
+
+```python
+try:
+    load = sb.rpc("add_load", {
+        "p_load_id": "115TB8G9H",
+        "p_driver_id": driver_id,
+        "p_pickup_local": "2026-12-01 08:00",   # wall-clock time as shown on Relay
+        "p_pickup_tz": "America/Chicago",       # EST/CST/MST/PST -> America/New_York | Chicago | Denver | Los_Angeles
+        "p_pickup_location": "Baton Rouge, LA",
+        "p_dropoff_local": "2026-12-02 10:00",
+        "p_dropoff_tz": "America/New_York",
+        "p_dropoff_location": "Sparrows Point, MD",
+        "p_miles": 1194,
+        "p_rate": 9000.00,
+        "p_dispatcher_id": dispatcher_id,       # omit to use the driver's assigned dispatcher
+    }).execute()
+except APIError as e:
+    # e.code == "23505" -> "This load already exists"; "22023" -> validation message (show e.message)
+    await message.answer(e.message)
+```
+
+`add_load` validates everything, snapshots the dispatcher's commission %, assigns the week, updates
+the driver's status, writes the audit log and broadcasts to every screen — identical to the web form.
+Through the service role `created_by` / `changed_by` are `NULL` (there is no signed-in user).
+
+## 7. Out of scope (later phases)
+
+Individual user accounts / roles, the Telegram bot itself, Relay CSV import / reconciliation, admin
+approval / closing of weeks, Excel export, KPI tiers.
