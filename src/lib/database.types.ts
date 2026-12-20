@@ -296,6 +296,9 @@ isOneToOne: false
 "normalize_load_id":
 { Args: { "p_load_id": string }; Returns: string
                            },
+"run_status_job":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "set_driver_ready":
 { Args: { "p_driver_id": string,"p_ready_local": string,"p_ready_tz": string }; Returns: {
               "company_id": string,
