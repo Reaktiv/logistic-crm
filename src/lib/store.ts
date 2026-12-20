@@ -30,7 +30,7 @@ export type AppState = {
   /** cellKey -> color of another screen focused on that cell. */
   focus: Record<string, string>;
   /** Add / edit load side sheet. */
-  loadSheet: { open: boolean; loadId: string | null };
+  loadSheet: { open: boolean; loadId: string | null; session: number };
 };
 
 export const useApp = create<AppState>(() => ({
@@ -49,16 +49,24 @@ export const useApp = create<AppState>(() => ({
   weeks: [],
   remote: {},
   focus: {},
-  loadSheet: { open: false, loadId: null },
+  loadSheet: { open: false, loadId: null, session: 0 },
 }));
 
 export const cellKey = (table: string, rowId: string, field: string) => `${table}:${rowId}:${field}`;
 
 export function openLoadSheet(loadId: string | null = null) {
-  useApp.setState({ loadSheet: { open: true, loadId } });
+  // a new session number gives the form a fresh state every time it opens
+  useApp.setState((s) => ({ loadSheet: { open: true, loadId, session: s.loadSheet.session + 1 } }));
 }
 export function closeLoadSheet() {
   useApp.setState((s) => ({ loadSheet: { ...s.loadSheet, open: false } }));
+}
+
+/** Copy of a keyed map without one key. */
+export function omit<T>(map: Record<string, T>, key: string): Record<string, T> {
+  const copy = { ...map };
+  delete copy[key];
+  return copy;
 }
 
 export const byOrder = <T extends { sort_order: number; name: string }>(a: T, b: T) =>

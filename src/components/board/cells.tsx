@@ -58,7 +58,9 @@ export const TextCell = memo(function TextCell({
 
   // leaving the board mid-edit still saves
   const saveRef = useRef(save);
-  saveRef.current = save;
+  useEffect(() => {
+    saveRef.current = save;
+  });
   useEffect(() => () => saveRef.current(), []);
 
   const value = draft ?? remote?.value ?? stored;

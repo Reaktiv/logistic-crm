@@ -1,14 +1,18 @@
 // Realtime layer (Supabase Realtime, one PRIVATE channel "crm"):
 //   1. Broadcast  "cell_typing"/"cell_done" — per-keystroke, ephemeral, client -> clients
 //   2. Broadcast from Database (INSERT/UPDATE/DELETE) — committed rows, db -> clients
-//   3. Presence — which screens are online and which cell each one is focused on
+//   3. Presence — which screens are online and which cell each one is focused on.
+//      Realtime allows only 5 presence calls per client per 30 s, so focus changes are ALSO
+//      sent as a "cell_focus" broadcast (instant); Presence follows at a slow pace and is the
+//      source of truth for who is online and for screens that join later.
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
 import { applyDbChange, resync, type DbChange } from "@/lib/data";
-import { cellKey, useApp, type RemoteEdit } from "@/lib/store";
+import { cellKey, omit, useApp, type RemoteEdit } from "@/lib/store";
 
 const TOPIC = "crm";
 const TYPING_INTERVAL_MS = 50;
+const PRESENCE_MIN_INTERVAL_MS = 8_000; // stays under the 5 calls / 30 s client limit
 const COLORS = ["#e11d48", "#7c3aed", "#0891b2", "#ea580c", "#16a34a", "#c026d3", "#ca8a04", "#2563eb"];
 
 // Everyone shares one login, so each open tab identifies itself with a random id + color.
@@ -25,6 +29,8 @@ type TypingPayload = {
   value: string;
   user: { id: string; color: string };
 };
+
+type FocusPayload = { key: string | null; user: { id: string; color: string } };
 
 let channel: RealtimeChannel | null = null;
 let joined = false;
@@ -57,13 +63,15 @@ export async function startRealtime() {
     .on("broadcast", { event: "DELETE" }, (m) => applyDbChange(m.payload as DbChange))
     .on("broadcast", { event: "cell_typing" }, (m) => onTyping(m.payload as TypingPayload))
     .on("broadcast", { event: "cell_done" }, (m) => onDone(m.payload as TypingPayload))
+    .on("broadcast", { event: "cell_focus" }, (m) => onFocus(m.payload as FocusPayload))
     .on("presence", { event: "sync" }, onPresence)
     .subscribe((status) => {
       if (status === "SUBSCRIBED") {
         const wasDown = !joined;
         joined = true;
         useApp.setState({ connection: "live" });
-        void channel?.track({ color: clientColor, focus: myFocus });
+        trackNow();
+        sendFocus();
         // (Re)connected: resync the visible data once, then continue with live events.
         if (wasDown) void resync().catch(() => undefined);
       } else {
@@ -74,6 +82,7 @@ export async function startRealtime() {
 
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("offline", onOffline);
+  window.addEventListener("online", onOnline);
   tick = setInterval(() => useApp.setState({ now: Date.now() }), 30_000);
 }
 
@@ -83,13 +92,26 @@ export function stopRealtime() {
   joined = false;
   document.removeEventListener("visibilitychange", onVisibility);
   window.removeEventListener("offline", onOffline);
+  window.removeEventListener("online", onOnline);
   if (tick) clearInterval(tick);
+  if (trackTimer) clearTimeout(trackTimer);
+  trackTimer = null;
+  focusByClient.clear();
+  heardFrom.clear();
   if (channel) void getSupabase().removeChannel(channel);
   channel = null;
 }
 
 function onOffline() {
   useApp.setState({ connection: "reconnecting" });
+}
+
+// Back online. If the socket survived, we are live again but may have missed events: resync.
+// If it did not survive, Realtime rejoins by itself and the SUBSCRIBED handler does the same.
+function onOnline() {
+  if (!joined) return;
+  useApp.setState({ connection: "live" });
+  void resync().catch(() => undefined);
 }
 
 // Tab wake-up: events may have been missed while the tab slept.
@@ -113,21 +135,42 @@ function onDone(p: TypingPayload) {
   const key = cellKey(p.table, p.row_id, p.field);
   useApp.setState((s) => {
     if (!s.remote[key] || s.remote[key].clientId !== p.user.id) return s;
-    const { [key]: _gone, ...rest } = s.remote;
-    return { remote: rest };
+    return { remote: omit(s.remote, key) };
   });
+}
+
+// Which cell every other screen is focused on. Fed instantly by "cell_focus" broadcasts;
+// Presence fills in screens we have not heard from yet and removes screens that left.
+const focusByClient = new Map<string, { key: string; color: string }>();
+const heardFrom = new Set<string>();
+
+function publishFocus() {
+  const focus: Record<string, string> = {};
+  for (const f of focusByClient.values()) focus[f.key] = f.color;
+  useApp.setState({ focus });
+}
+
+function onFocus(p: FocusPayload) {
+  heardFrom.add(p.user.id);
+  if (p.key) focusByClient.set(p.user.id, { key: p.key, color: p.user.color });
+  else focusByClient.delete(p.user.id);
+  publishFocus();
 }
 
 function onPresence() {
   if (!channel) return;
   const state = channel.presenceState<{ color: string; focus: string | null }>();
   const online = new Set(Object.keys(state));
-  const focus: Record<string, string> = {};
+  for (const id of [...focusByClient.keys()]) if (!online.has(id)) focusByClient.delete(id);
+  for (const id of [...heardFrom]) if (!online.has(id)) heardFrom.delete(id);
   for (const [id, metas] of Object.entries(state)) {
-    if (id === clientId) continue;
+    if (id === clientId || heardFrom.has(id)) continue;
     const meta = metas[metas.length - 1];
-    if (meta?.focus) focus[meta.focus] = meta.color;
+    if (meta?.focus) focusByClient.set(id, { key: meta.focus, color: meta.color });
+    else focusByClient.delete(id);
   }
+  const focus: Record<string, string> = {};
+  for (const f of focusByClient.values()) focus[f.key] = f.color;
   useApp.setState((s) => {
     // drop in-progress values of screens that went away
     let remote = s.remote;
@@ -145,7 +188,7 @@ function onPresence() {
 const lastSent = new Map<string, number>();
 const pending = new Map<string, { payload: TypingPayload; timer: ReturnType<typeof setTimeout> }>();
 
-function send(event: "cell_typing" | "cell_done", payload: TypingPayload) {
+function send(event: "cell_typing" | "cell_done" | "cell_focus", payload: TypingPayload | FocusPayload) {
   if (!channel || !joined) return;
   void channel.send({ type: "broadcast", event, payload });
 }
@@ -191,5 +234,26 @@ export function sendDone(table: string, rowId: string, field: string) {
 export function setFocus(key: string | null) {
   if (myFocus === key) return;
   myFocus = key;
-  if (channel && joined) void channel.track({ color: clientColor, focus: key });
+  sendFocus(); // instant
+  scheduleTrack(); // Presence catches up within a few seconds
+}
+
+function sendFocus() {
+  send("cell_focus", { key: myFocus, user: { id: clientId, color: clientColor } });
+}
+
+let lastTrack = 0;
+let trackTimer: ReturnType<typeof setTimeout> | null = null;
+
+function trackNow() {
+  if (trackTimer) clearTimeout(trackTimer);
+  trackTimer = null;
+  if (!channel || !joined) return;
+  lastTrack = Date.now();
+  void channel.track({ color: clientColor, focus: myFocus });
+}
+
+function scheduleTrack() {
+  if (trackTimer) return; // the pending call will send the latest focus
+  trackTimer = setTimeout(trackNow, Math.max(0, lastTrack + PRESENCE_MIN_INTERVAL_MS - Date.now()));
 }

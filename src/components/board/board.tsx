@@ -12,7 +12,7 @@ const STALE_MS = 12 * 60 * 60 * 1000;
 const QUEUE_DEFAULT_HOURS = 24;
 
 // Column widths (px) — same proportions as the Google Sheet.
-const COLS = { driver: 172, status: 108, pu: 132, prebook: 64, current: 136, ready: 162, gross: 80, required: 80, notes: 196, home: 124, updated: 62 };
+const COLS = { driver: 156, status: 100, pu: 122, prebook: 68, current: 126, ready: 152, gross: 76, required: 76, notes: 162, home: 116, updated: 66 };
 const QUEUE_COMPANY_COL = 110;
 
 export function Board() {

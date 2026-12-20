@@ -83,6 +83,8 @@ function Sidebar() {
           onClick={async () => {
             stopRealtime();
             await getSupabase().auth.signOut();
+            // full page load on purpose: drops all in-memory data and sockets
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             window.location.assign("/login");
           }}
         >

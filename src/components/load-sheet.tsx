@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronsUpDown } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -20,13 +20,7 @@ import { cn } from "@/lib/utils";
 
 /** Side sheet used for both "+ Add load" and editing a load from the Loads page. */
 export function LoadSheet() {
-  const { open, loadId } = useApp((s) => s.loadSheet);
-  const [session, setSession] = useState(0);
-  const wasOpen = useRef(false);
-  useEffect(() => {
-    if (open && !wasOpen.current) setSession((n) => n + 1); // fresh form every time it opens
-    wasOpen.current = open;
-  }, [open]);
+  const { open, loadId, session } = useApp((s) => s.loadSheet);
 
   return (
     <Sheet open={open} onOpenChange={(o) => !o && closeLoadSheet()}>
@@ -102,7 +96,8 @@ function LoadForm({ loadId }: { loadId: string | null }) {
   const dispatchers = useApp((s) => s.dispatchers);
 
   const [f, setF] = useState<FormState>(() => initialState(load));
-  const [duplicate, setDuplicate] = useState(false);
+  // result of the last duplicate check, remembered together with the ID it was made for
+  const [dupCheck, setDupCheck] = useState<{ id: string; exists: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -122,23 +117,22 @@ function LoadForm({ loadId }: { loadId: string | null }) {
   // Live duplicate check (the database is the judge).
   useEffect(() => {
     const id = f.load_id.trim();
-    if (!id) {
-      setDuplicate(false);
-      return;
-    }
+    if (!id) return;
     let cancelled = false;
     const t = setTimeout(async () => {
       const { data } = await getSupabase().rpc("load_id_exists", {
         p_load_id: id,
         ...(loadId ? { p_exclude_id: loadId } : {}),
       });
-      if (!cancelled) setDuplicate(Boolean(data));
+      if (!cancelled) setDupCheck({ id, exists: Boolean(data) });
     }, 200);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
   }, [f.load_id, loadId]);
+
+  const duplicate = dupCheck !== null && dupCheck.id === f.load_id.trim() && dupCheck.exists;
 
   const driver = drivers[f.driver_id];
   const company = driver ? companies[driver.company_id] : undefined;
@@ -199,7 +193,7 @@ function LoadForm({ loadId }: { loadId: string | null }) {
       : await sb.rpc("add_load", args);
     setSaving(false);
     if (error) {
-      if (error.message.includes("already exists")) setDuplicate(true);
+      if (error.message.includes("already exists")) setDupCheck({ id: args.p_load_id, exists: true });
       setError(error.message);
       toast.error(error.message);
       return;
@@ -398,10 +392,10 @@ function DriverPicker({ value, invalid, onChange }: { value: string; invalid?: b
           <button
             type="button"
             aria-label="Driver"
-            aria-invalid={invalid}
+            data-invalid={invalid || undefined}
             className={cn(
               "flex h-8 w-full items-center justify-between rounded-lg border border-input bg-white px-2.5 text-left text-sm outline-none",
-              "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive",
+              "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-invalid:border-destructive",
             )}
           />
         }

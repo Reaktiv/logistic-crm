@@ -3,7 +3,7 @@
 import { toast } from "sonner";
 import { getSupabase } from "@/lib/supabase/client";
 import { addDays } from "@/lib/format";
-import { useApp } from "@/lib/store";
+import { omit, useApp } from "@/lib/store";
 import type { Company, Dispatcher, Driver, DriverRow, Load, Settings } from "@/lib/types";
 
 const RECENT_WEEKS = 8;
@@ -122,8 +122,7 @@ export function applyDbChange(change: DbChange) {
 
   const upsert = <K extends "companies" | "dispatchers" | "loads">(key: K) => {
     if (operation === "DELETE") {
-      const { [id]: _gone, ...rest } = s[key] as Record<string, unknown>;
-      useApp.setState({ [key]: rest } as never);
+      useApp.setState({ [key]: omit(s[key] as Record<string, unknown>, id) } as never);
       return;
     }
     const prev = (s[key] as Record<string, { updated_at: string }>)[id];
@@ -134,8 +133,7 @@ export function applyDbChange(change: DbChange) {
   switch (table) {
     case "drivers": {
       if (operation === "DELETE") {
-        const { [id]: _gone, ...rest } = s.drivers;
-        useApp.setState({ drivers: rest });
+        useApp.setState({ drivers: omit(s.drivers, id) });
         return;
       }
       const prev = s.drivers[id];

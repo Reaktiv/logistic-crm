@@ -22,6 +22,8 @@ export default function LoginPage() {
       setBusy(false);
       return;
     }
+    // full page load on purpose: the proxy then sees the new session cookie
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/");
   }
 
