@@ -468,3 +468,300 @@
     visibility: hidden;
   }
 }
+
+/* ===========================================================================
+   Phones (below 768px)
+   =========================================================================== */
+@media (max-width: 767px) {
+  /* 16px form text: iOS zooms the page when a smaller field gets focus */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* ---- Update Board: every driver row becomes a card ---------------------- */
+  .sheet {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 14px;
+    line-height: 1.25;
+    background: transparent;
+  }
+  .sheet colgroup,
+  .sheet thead {
+    display: none;
+  }
+  .sheet tbody,
+  .sheet tr,
+  .sheet td {
+    display: block;
+  }
+  .sheet td {
+    height: auto;
+    border: 0;
+  }
+  .sheet tr.section {
+    margin: 14px 0 8px;
+  }
+  .sheet tr.section td {
+    height: auto;
+    padding: 7px 12px;
+    border-radius: 8px;
+    text-align: left;
+    font-size: 15px;
+  }
+  .sheet tr.section td:empty {
+    display: none;
+  }
+  .sheet tr[data-driver] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px 10px;
+    margin-bottom: 10px;
+    padding: 12px;
+    border: 1px solid #d4d4d4;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  }
+  .sheet tr[data-driver] td {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-width: 0;
+    padding: 0;
+    overflow: visible;
+    text-align: left;
+    white-space: normal;
+    background: transparent;
+  }
+  .sheet tr[data-driver] td[data-col]::before {
+    margin-bottom: 3px;
+    font: 500 11px/1 var(--font-sans), system-ui, sans-serif;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #737373;
+  }
+  .sheet td[data-col="status"]::before { content: "Status"; }
+  .sheet td[data-col="prebook"]::before { content: "Prebook"; }
+  .sheet td[data-col="company"]::before { content: "Company"; }
+  .sheet td[data-col="current_location"]::before { content: "Current location"; }
+  .sheet td[data-col="pu_location"]::before { content: "PU location"; }
+  .sheet td[data-col="ready"]::before { content: "Ready time"; }
+  .sheet td[data-col="gross"]::before { content: "Current"; }
+  .sheet td[data-col="required"]::before { content: "Required"; }
+  .sheet td[data-col="notes"]::before { content: "Notes"; }
+  .sheet td[data-col="home"]::before { content: "Home by"; }
+  .sheet td[data-col="updated"]::before { content: "Updated"; }
+
+  .sheet tr[data-driver] td[data-col="driver"] {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    font-size: 17px;
+  }
+  .sheet tr[data-driver] td[data-col="ready"],
+  .sheet tr[data-driver] td[data-col="notes"] {
+    grid-column: 1 / -1;
+  }
+  /* reading order on a card: who, status, where, when, money, notes */
+  .sheet td[data-col="driver"] { order: 0; }
+  .sheet td[data-col="company"] { order: 1; grid-column: 1 / -1; }
+  .sheet td[data-col="status"] { order: 2; }
+  .sheet td[data-col="prebook"] { order: 3; }
+  .sheet td[data-col="current_location"] { order: 4; }
+  .sheet td[data-col="pu_location"] { order: 5; }
+  .sheet td[data-col="ready"] { order: 6; }
+  .sheet td[data-col="gross"] { order: 7; }
+  .sheet td[data-col="required"] { order: 8; }
+  .sheet td[data-col="notes"] { order: 9; }
+  .sheet td[data-col="home"] { order: 10; }
+  .sheet td[data-col="updated"] { order: 11; }
+
+  .sheet tr[data-driver] td[data-col="gross"],
+  .sheet tr[data-driver] td[data-col="required"],
+  .sheet tr[data-driver] td[data-col="company"] {
+    font-size: 16px;
+  }
+  .sheet tr[data-driver] td.updated {
+    font-size: 14px;
+  }
+
+  /* touch-sized controls */
+  .sheet tr[data-driver] .cell-input,
+  .sheet tr[data-driver] .cell-button {
+    height: 40px;
+    padding: 0 10px;
+    border: 1px solid #d4d4d4;
+    border-radius: 8px;
+    background: #fff;
+    color: #000;
+    text-align: left;
+  }
+  .sheet tr[data-driver] .cell-button {
+    font-size: 15px;
+  }
+  .sheet tr[data-driver] td.notes .cell-input {
+    border-color: #990000;
+    background: #990000;
+    color: #fff;
+  }
+  .sheet tr[data-driver] td.home-soon .cell-button {
+    border-color: #e8c66a;
+    background: #fff2cc;
+    color: #b45f06;
+  }
+  .sheet tr[data-driver] td.home-late .cell-button {
+    border-color: #e39a9a;
+    background: #f4cccc;
+    color: #990000;
+  }
+  .sheet tr[data-driver] .pill-wrap {
+    height: 40px;
+  }
+  .sheet tr[data-driver] .pill-wrap::after {
+    top: 17px;
+    right: 12px;
+  }
+  .sheet tr[data-driver] .pill-wrap select {
+    height: 40px;
+    padding: 0 26px 0 12px;
+  }
+  /* the focus / "someone else is here" outline goes on the control, not on the invisible cell */
+  .sheet tr[data-driver] td:focus-within,
+  .sheet tr[data-driver] td.notes:focus-within {
+    box-shadow: none;
+  }
+  .sheet tr[data-driver] td:focus-within .cell-input,
+  .sheet tr[data-driver] td:focus-within .cell-button {
+    border-color: #1a73e8;
+    box-shadow: 0 0 0 2px #1a73e8;
+  }
+  .sheet tr[data-driver] td[data-remote] {
+    border-radius: 8px;
+    box-shadow: 0 0 0 2px var(--remote-color);
+  }
+  .sheet tr[data-driver] td[data-remote]::after {
+    display: none;
+  }
+
+  .sheet tr[data-driver] .pill-wrap select {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ---- plain tables (Dispatchers, Settings): swipe sideways inside the table ---- */
+  .grid-table:not(.cards) {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .grid-table:not(.cards) th,
+  .grid-table:not(.cards) td {
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+
+  /* ---- Loads: every load becomes a card (tap to edit) ---------------------- */
+  .grid-table.cards,
+  .grid-table.cards tbody,
+  .grid-table.cards tr,
+  .grid-table.cards td {
+    display: block;
+  }
+  .grid-table.cards thead {
+    display: none;
+  }
+  .grid-table.cards td {
+    border: 0;
+    padding: 0;
+    white-space: normal;
+  }
+  .grid-table.cards tr.week-bar {
+    margin: 14px 0 8px;
+  }
+  .grid-table.cards tr.week-bar td {
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 15px;
+  }
+  .grid-table.cards tr.week-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin-bottom: 4px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: #f5f5f5;
+    font-size: 14px;
+  }
+  .grid-table.cards tr.week-foot td {
+    background: transparent;
+    text-align: left;
+  }
+  .grid-table.cards tr.week-foot td:empty {
+    display: none;
+  }
+  .grid-table.cards tr.week-foot td[data-label]::before {
+    content: attr(data-label) " ";
+    font-weight: 400;
+    color: #737373;
+  }
+  .grid-table.cards tr[data-load] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px 10px;
+    margin-bottom: 8px;
+    padding: 12px;
+    border: 1px solid #d4d4d4;
+    border-radius: 12px;
+    background: #fff;
+    font-size: 15px;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  }
+  .grid-table.cards tbody tr.clickable:hover td {
+    background: transparent;
+  }
+  .grid-table.cards tr[data-load] td {
+    min-width: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .grid-table.cards tr[data-load] td[data-col]::before {
+    display: block;
+    margin-bottom: 1px;
+    font: 500 11px/1.2 var(--font-sans), system-ui, sans-serif;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #737373;
+  }
+  .grid-table.cards td[data-col="no"] { display: none; }
+  .grid-table.cards td[data-col="id"] { order: 1; font-size: 17px; font-weight: 700; }
+  .grid-table.cards td[data-col="status"] { order: 2; text-align: right !important; }
+  .grid-table.cards td[data-col="pu_location"] { order: 3; font-weight: 600; }
+  .grid-table.cards td[data-col="do_location"] { order: 4; font-weight: 600; }
+  .grid-table.cards td[data-col="pu_date"] { order: 5; font-size: 13px; color: #525252; }
+  .grid-table.cards td[data-col="do_date"] { order: 6; font-size: 13px; color: #525252; }
+  .grid-table.cards td[data-col="driver"] { order: 7; }
+  .grid-table.cards td[data-col="company"] { order: 8; }
+  .grid-table.cards td[data-col="rate"] { order: 9; font-weight: 700; }
+  .grid-table.cards td[data-col="miles"] { order: 10; }
+  .grid-table.cards td[data-col="rpm"] { order: 11; }
+  .grid-table.cards td[data-col="dispatcher"] { order: 12; }
+  .grid-table.cards td[data-col="pu_location"]::before { content: "Pickup"; }
+  .grid-table.cards td[data-col="do_location"]::before { content: "Drop-off"; }
+  .grid-table.cards td[data-col="driver"]::before { content: "Driver"; }
+  .grid-table.cards td[data-col="company"]::before { content: "Company"; }
+  .grid-table.cards td[data-col="rate"]::before { content: "Rate"; }
+  .grid-table.cards td[data-col="miles"]::before { content: "Miles"; }
+  .grid-table.cards td[data-col="rpm"]::before { content: "$/mile"; }
+  .grid-table.cards td[data-col="dispatcher"]::before { content: "Dispatcher"; }
+  .grid-table.cards tr[data-load] td[data-remote] {
+    border-radius: 6px;
+    box-shadow: 0 0 0 2px var(--remote-color);
+  }
+}

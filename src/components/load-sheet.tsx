@@ -25,7 +25,7 @@ export function LoadSheet() {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && closeLoadSheet()}>
-      <DialogContent className="flex max-h-[calc(100vh-4rem)] max-w-[calc(100%-4rem)] flex-col gap-0 overflow-y-auto p-0 sm:max-w-5xl">
+      <DialogContent className="flex max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-0 overflow-y-auto p-0 sm:max-h-[calc(100vh-4rem)] sm:max-w-5xl">
         <DialogHeader className="flex-row items-center gap-3 p-4">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#0b5394] text-white">
             <Truck className="size-5" />

@@ -40,15 +40,68 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => stopRealtime();
   }, []);
 
+  const mobile = useIsMobile();
+
   return (
-    <div className="flex h-full">
-      <Sidebar />
+    <div className={cn("flex h-full", mobile && "flex-col")}>
+      {mobile ? <MobileNav /> : <Sidebar />}
       <main className="min-w-0 flex-1 overflow-auto bg-white">
         {!ready && <p className="p-6 text-sm text-muted-foreground">Loading…</p>}
         <div hidden={!ready}>{children}</div>
       </main>
       <LoadSheet />
     </div>
+  );
+}
+
+// Phone layout below 768px: a top bar and a slide-in menu instead of the fixed sidebar.
+const MOBILE_QUERY = "(max-width: 767px)";
+function subscribeMobile(cb: () => void) {
+  const mq = window.matchMedia(MOBILE_QUERY);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+function useIsMobile() {
+  return useSyncExternalStore(subscribeMobile, () => window.matchMedia(MOBILE_QUERY).matches, () => false);
+}
+
+/** Phones: top bar (menu, title, connection, search, add load) + the menu as a drawer. */
+function MobileNav() {
+  const [open, setOpen] = useState(false);
+  const connection = useApp((s) => s.connection);
+  const live = connection === "live";
+  return (
+    <>
+      <header className="flex h-12 shrink-0 items-center gap-1.5 border-b bg-neutral-50 px-2">
+        <button
+          type="button"
+          aria-label="Open menu"
+          className="grid size-10 place-items-center rounded-md text-neutral-800 active:bg-neutral-200"
+          onClick={() => setOpen(true)}
+        >
+          <Menu className="size-5" />
+        </button>
+        <span className="text-[15px] font-semibold tracking-tight">Dispatch CRM</span>
+        <span
+          data-testid="connection"
+          data-state={connection}
+          title={live ? "Live" : "Reconnecting…"}
+          className={cn("ml-1 size-2 rounded-full", live ? "bg-green-600" : "animate-pulse bg-amber-500")}
+        />
+        <div className="ml-auto flex items-center gap-1.5">
+          <LoadSearch compact />
+          <Button size="sm" className="h-9 gap-1 px-3" onClick={() => openLoadSheet()}>
+            <Plus className="size-4" /> Add load
+          </Button>
+        </div>
+      </header>
+      {open && (
+        <div className="fixed inset-0 z-40 flex">
+          <SidebarFull mobile onClose={() => setOpen(false)} />
+          <button type="button" aria-label="Close menu" className="flex-1 bg-black/40" onClick={() => setOpen(false)} />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -109,7 +162,7 @@ function SidebarRail() {
   );
 }
 
-function SidebarFull() {
+function SidebarFull({ mobile = false, onClose }: { mobile?: boolean; onClose?: () => void }) {
   const pathname = usePathname();
   // Settings is a collapsible group: closed by default, already open when a settings page is shown.
   const [settingsOpen, setSettingsOpen] = useState(() => pathname.startsWith("/settings"));
@@ -119,8 +172,10 @@ function SidebarFull() {
       <Link
         key={href}
         href={href}
+        onClick={onClose}
         className={cn(
           "block rounded-md px-2.5 py-1.5 text-sm text-neutral-700 hover:bg-neutral-200/60",
+          mobile && "py-2.5 text-base",
           nested && "pl-3",
           active && "bg-neutral-200 font-medium text-neutral-950",
         )}
@@ -131,7 +186,7 @@ function SidebarFull() {
   };
 
   return (
-    <aside className="flex w-48 shrink-0 flex-col border-r bg-neutral-50">
+    <aside className={cn("flex shrink-0 flex-col border-r bg-neutral-50", mobile ? "h-full w-72 max-w-[85vw] shadow-xl" : "w-48")}>
       <div className="flex items-center justify-between pt-3 pr-2 pb-2 pl-4">
         <span className="text-sm font-semibold tracking-tight">Dispatch CRM</span>
         <button
@@ -139,19 +194,22 @@ function SidebarFull() {
           aria-label="Close sidebar"
           title="Close sidebar"
           className="grid size-7 place-items-center rounded-md text-neutral-600 hover:bg-neutral-200/60 hover:text-neutral-950"
-          onClick={() => setSidebarClosed(true)}
+          onClick={() => (onClose ? onClose() : setSidebarClosed(true))}
         >
-          <X className="size-4" />
+          <X className={mobile ? "size-5" : "size-4"} />
         </button>
       </div>
-      <div className="px-3 pb-3">
-        <Button className="w-full justify-start gap-1.5" onClick={() => openLoadSheet()}>
-          <Plus className="size-4" /> Add load
-        </Button>
-        <div className="mt-2">
-          <LoadSearch />
+      {/* on phones Add load and Search live in the top bar */}
+      {!mobile && (
+        <div className="px-3 pb-3">
+          <Button className="w-full justify-start gap-1.5" onClick={() => openLoadSheet()}>
+            <Plus className="size-4" /> Add load
+          </Button>
+          <div className="mt-2">
+            <LoadSearch />
+          </div>
         </div>
-      </div>
+      )}
       <nav className="flex-1 space-y-0.5 overflow-auto px-3">
         {NAV.map((n) => link(n.href, n.label))}
         <button
@@ -161,6 +219,7 @@ function SidebarFull() {
           onClick={() => setSettingsOpen((o) => !o)}
           className={cn(
             "flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm text-neutral-700 hover:bg-neutral-200/60",
+            mobile && "py-2.5 text-base",
             !settingsOpen && pathname.startsWith("/settings") && "bg-neutral-200 font-medium text-neutral-950",
           )}
         >
@@ -186,7 +245,7 @@ function SidebarFull() {
         )}
       </nav>
       <div className="space-y-2 border-t px-4 py-3">
-        <ConnectionIndicator />
+        <ConnectionIndicator testId={mobile ? undefined : "connection"} />
         <LogoutButton />
       </div>
     </aside>
@@ -239,12 +298,12 @@ function LogoutButton() {
   );
 }
 
-function ConnectionIndicator() {
+function ConnectionIndicator({ testId }: { testId?: string }) {
   const connection = useApp((s) => s.connection);
   const screens = useApp((s) => s.screens);
   const live = connection === "live";
   return (
-    <div className="text-xs text-neutral-600" data-testid="connection" data-state={connection}>
+    <div className="text-xs text-neutral-600" data-testid={testId} data-state={connection}>
       <div className="flex items-center gap-1.5">
         <span className={cn("size-2 rounded-full", live ? "bg-green-600" : "animate-pulse bg-amber-500")} />
         <span className="font-medium">{live ? "Live" : connection === "connecting" ? "Connecting…" : "Reconnecting…"}</span>

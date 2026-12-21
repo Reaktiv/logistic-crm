@@ -71,7 +71,7 @@ export function LoadsPage() {
             </option>
           ))}
         </NativeSelect>
-        <NativeSelect aria-label="Dispatcher filter" className="w-40" value={dispatcherId} onChange={(e) => setDispatcherId(e.target.value)}>
+        <NativeSelect aria-label="Dispatcher filter" className="w-40 max-md:w-auto max-md:min-w-[8.5rem] max-md:flex-1" value={dispatcherId} onChange={(e) => setDispatcherId(e.target.value)}>
           <option value="">All dispatchers</option>
           {Object.values(dispatchers).sort(byOrder).map((d) => (
             <option key={d.id} value={d.id}>{d.name}</option>
@@ -83,7 +83,7 @@ export function LoadsPage() {
             <option key={d.id} value={d.id}>{d.name}</option>
           ))}
         </NativeSelect>
-        <NativeSelect aria-label="Company filter" className="w-40" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+        <NativeSelect aria-label="Company filter" className="w-40 max-md:w-auto max-md:min-w-[8.5rem] max-md:flex-1" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
           <option value="">All companies</option>
           {Object.values(companies).sort(byOrder).map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
@@ -98,7 +98,7 @@ export function LoadsPage() {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="grid-table" data-testid="loads">
+        <table className="grid-table cards" data-testid="loads">
           <thead>
             <tr>
               <th className="num w-0">#</th>
@@ -129,11 +129,11 @@ export function LoadsPage() {
                   <td colSpan={6}>
                     {g.count} {g.count === 1 ? "load" : "loads"}
                   </td>
-                  <td className="num">{number(g.miles)}</td>
+                  <td className="num" data-label="miles">{number(g.miles)}</td>
                   <td />
-                  <td className="num">{money(g.gross)}</td>
-                  <td className="num">{money(g.rpm)}</td>
-                  <td colSpan={3} className="font-normal! text-neutral-500">avg $/mile · cancelled, rejected, removed excluded</td>
+                  <td className="num" data-label="gross">{money(g.gross)}</td>
+                  <td className="num" data-label="avg $/mile">{money(g.rpm)}</td>
+                  <td colSpan={3} className="font-normal! text-neutral-500 max-md:hidden">avg $/mile · cancelled, rejected, removed excluded</td>
                 </tr>
               </Fragment>
             ))}
@@ -155,12 +155,15 @@ export function LoadsPage() {
 function LiveCell({
   loadId,
   field,
+  col,
   className,
   children,
   format,
 }: {
   loadId: string;
   field: string;
+  /** hook for the phone card layout */
+  col?: string;
   className?: string;
   children: React.ReactNode;
   format?: (v: string) => string;
@@ -169,6 +172,7 @@ function LiveCell({
   return (
     <td
       className={className}
+      data-col={col}
       {...(remote ? { "data-remote": "", style: { "--remote-color": remote.color } as React.CSSProperties } : {})}
     >
       {remote ? (format ? format(remote.value) : remote.value) : children}
@@ -186,21 +190,21 @@ const LoadRow = memo(function LoadRow({ id, no }: { id: string; no: number | nul
 
   return (
     <tr className={cn("clickable", muted && "muted")} data-load={l.load_id} onClick={() => openLoadSheet(id)}>
-      <td className="num text-neutral-500">{no ?? "–"}</td>
-      <LiveCell loadId={id} field="load_id" className="font-medium">{l.load_id}</LiveCell>
-      <td>{formatShortInTz(l.pickup_at, l.pickup_tz)}</td>
-      <LiveCell loadId={id} field="pickup_location">{l.pickup_location}</LiveCell>
-      <td>{formatShortInTz(l.dropoff_at, l.dropoff_tz)}</td>
-      <LiveCell loadId={id} field="dropoff_location">{l.dropoff_location}</LiveCell>
-      <LiveCell loadId={id} field="miles" className="num">{number(l.miles)}</LiveCell>
-      <td>{driver}</td>
-      <LiveCell loadId={id} field="rate" className={cn("num", !loadCounts(l.status) && "strike")} format={asMoney}>
+      <td data-col="no" className="num text-neutral-500">{no ?? "–"}</td>
+      <LiveCell loadId={id} field="load_id" col="id" className="font-medium">{l.load_id}</LiveCell>
+      <td data-col="pu_date">{formatShortInTz(l.pickup_at, l.pickup_tz)}</td>
+      <LiveCell loadId={id} field="pickup_location" col="pu_location">{l.pickup_location}</LiveCell>
+      <td data-col="do_date">{formatShortInTz(l.dropoff_at, l.dropoff_tz)}</td>
+      <LiveCell loadId={id} field="dropoff_location" col="do_location">{l.dropoff_location}</LiveCell>
+      <LiveCell loadId={id} field="miles" col="miles" className="num">{number(l.miles)}</LiveCell>
+      <td data-col="driver">{driver}</td>
+      <LiveCell loadId={id} field="rate" col="rate" className={cn("num", !loadCounts(l.status) && "strike")} format={asMoney}>
         {money(l.rate)}
       </LiveCell>
-      <td className="num">{money(l.rpm)}</td>
-      <td>{dispatcher}</td>
-      <td><CompanyTagById id={l.company_id} /></td>
-      <td>
+      <td data-col="rpm" className="num">{money(l.rpm)}</td>
+      <td data-col="dispatcher">{dispatcher}</td>
+      <td data-col="company"><CompanyTagById id={l.company_id} /></td>
+      <td data-col="status">
         <span className={cn("rounded border px-1.5 py-0.5 text-xs font-medium", LOAD_STATUS_STYLE[l.status])}>{STATUS_LABEL[l.status]}</span>
       </td>
     </tr>

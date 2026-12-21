@@ -67,7 +67,7 @@ export const TextCell = memo(function TextCell({
   const value = draft ?? remote?.value ?? stored;
 
   return (
-    <td className={className} {...remoteProps(draft === null ? (remote?.color ?? focusColor) : focusColor)} title={value || undefined}>
+    <td data-col={field} className={className} {...remoteProps(draft === null ? (remote?.color ?? focusColor) : focusColor)} title={value || undefined}>
       <input
         className="cell-input"
         aria-label={field}
@@ -104,7 +104,7 @@ export const StatusCell = memo(function StatusCell({ driverId }: { driverId: str
   const status = useApp((s) => s.drivers[driverId]?.status ?? "not_ready");
   const focusColor = useApp((s) => s.focus[key]);
   return (
-    <td {...remoteProps(focusColor)}>
+    <td data-col="status" {...remoteProps(focusColor)}>
       <span className={`pill-wrap pill-${status}`}>
         <select
           aria-label="status"
@@ -129,7 +129,7 @@ export const PrebookCell = memo(function PrebookCell({ driverId }: { driverId: s
   const prebook = useApp((s) => s.drivers[driverId]?.prebook ?? false);
   const focusColor = useApp((s) => s.focus[key]);
   return (
-    <td {...remoteProps(focusColor)}>
+    <td data-col="prebook" {...remoteProps(focusColor)}>
       <span className={`pill-wrap ${prebook ? "pill-yes" : "pill-no"}`}>
         <select
           aria-label="prebook"
@@ -156,7 +156,7 @@ export const ReadyCell = memo(function ReadyCell({ driverId }: { driverId: strin
   const [open, setOpen] = useState(false);
 
   return (
-    <td {...remoteProps(focusColor)}>
+    <td data-col="ready" {...remoteProps(focusColor)}>
       <Popover
         open={open}
         onOpenChange={(o) => {
@@ -252,6 +252,7 @@ export const HomeCell = memo(function HomeCell({ driverId }: { driverId: string 
 
   return (
     <td
+      data-col="home"
       className={cn(days !== null && days < 0 && "home-late", days !== null && days >= 0 && days <= 3 && "home-soon")}
       title={days !== null ? (days < 0 ? `${-days}d overdue` : days === 0 ? "today" : `in ${days}d`) : undefined}
       {...remoteProps(focusColor)}
@@ -332,7 +333,7 @@ export const CurrentCell = memo(function CurrentCell({ driverId }: { driverId: s
   const gross = useApp((s) => s.drivers[driverId]?.current_week_gross ?? 0);
   const target = useApp((s) => s.drivers[driverId]?.weekly_target ?? 0);
   return (
-    <td className={gross >= target ? "money-ok" : "money-low"} data-field="current">
+    <td className={gross >= target ? "money-ok" : "money-low"} data-field="current" data-col="gross">
       {money(gross)}
     </td>
   );
@@ -341,5 +342,5 @@ export const CurrentCell = memo(function CurrentCell({ driverId }: { driverId: s
 export const UpdatedCell = memo(function UpdatedCell({ driverId }: { driverId: string }) {
   const at = useApp((s) => s.drivers[driverId]?.status_updated_at ?? null);
   const now = useApp((s) => s.now);
-  return <td className="updated">{ago(at, now)}</td>;
+  return <td className="updated" data-col="updated">{ago(at, now)}</td>;
 });

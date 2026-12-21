@@ -105,7 +105,7 @@ export function Board() {
   return (
     <div className="p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
-        <NativeSelect aria-label="Company filter" className="w-40" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+        <NativeSelect aria-label="Company filter" className="w-40 max-md:w-auto max-md:min-w-[8.5rem] max-md:flex-1" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
           <option value="">All companies</option>
           {Object.values(companies).filter((c) => c.is_active).sort(byOrder).map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
@@ -117,7 +117,7 @@ export function Board() {
             <option key={s.value} value={s.value}>{s.label}</option>
           ))}
         </NativeSelect>
-        <NativeSelect aria-label="Dispatcher filter" className="w-40" value={dispatcherId} onChange={(e) => setDispatcherId(e.target.value)}>
+        <NativeSelect aria-label="Dispatcher filter" className="w-40 max-md:w-auto max-md:min-w-[8.5rem] max-md:flex-1" value={dispatcherId} onChange={(e) => setDispatcherId(e.target.value)}>
           <option value="">All dispatchers</option>
           {Object.values(dispatchers).filter((d) => d.is_active).sort(byOrder).map((d) => (
             <option key={d.id} value={d.id}>{d.name}</option>
@@ -135,12 +135,34 @@ export function Board() {
           />
           hours
         </label>
-        <label className="ml-2 flex cursor-pointer items-center gap-1.5 text-neutral-700">
+        <label className="flex cursor-pointer items-center gap-1.5 text-neutral-700 md:ml-2">
           <input type="checkbox" className="size-4" checked={queue} onChange={(e) => setQueue(e.target.checked)} />
           Ready queue
         </label>
         <ZoneClocks />
-        <span className="text-xs text-neutral-500">{view.total} drivers</span>
+        <span className="text-xs text-neutral-500 max-md:hidden">{view.total} drivers</span>
+      </div>
+
+      {/* phones: the black band of the sheet as three tiles (the table below turns into cards) */}
+      <div className="mb-2 grid grid-cols-3 gap-2 md:hidden">
+        <div className="rounded-lg bg-black px-2 py-1.5 text-center text-white">
+          <div className="text-[11px] opacity-80">Ready trucks</div>
+          <div className="text-lg leading-tight font-bold">{view.counts.ready + view.counts.ready_today}</div>
+        </div>
+        <div className="rounded-lg bg-black px-2 py-1.5 text-center text-white">
+          <div className="text-[11px] opacity-80">Capacity</div>
+          <div className="text-lg leading-tight font-bold">{capacity}</div>
+        </div>
+        <div className="rounded-lg bg-black px-2 py-1.5 text-center text-white">
+          <div className="text-[11px] opacity-80">Drivers</div>
+          <div className="text-lg leading-tight font-bold">{view.total}</div>
+        </div>
+        <div className="col-span-3 text-center text-xs text-neutral-600">
+          {formatLongDate(dateInTz(now, tz))} ·{" "}
+          {DRIVER_STATUSES.filter((s) => view.counts[s.value] > 0)
+            .map((s) => `${s.label}: ${view.counts[s.value]}`)
+            .join(" · ")}
+        </div>
       </div>
 
       <div className="overflow-x-auto">
@@ -240,7 +262,7 @@ const DriverRow = memo(function DriverRow({ id, showCompany }: { id: string; sho
 
   return (
     <tr className={stale ? "stale" : undefined} data-driver={name} data-driver-id={id}>
-      <td title={[dispatcherName && `Dispatcher: ${dispatcherName}`, phone].filter(Boolean).join(" · ")}>
+      <td data-col="driver" title={[dispatcherName && `Dispatcher: ${dispatcherName}`, phone].filter(Boolean).join(" · ")}>
         {name}
         {isTeam && (
           <span className="ml-1.5 rounded-sm bg-neutral-800 px-1 py-px align-middle text-[9px] font-bold tracking-wide text-white">
@@ -248,14 +270,14 @@ const DriverRow = memo(function DriverRow({ id, showCompany }: { id: string; sho
           </span>
         )}
       </td>
-      {showCompany && <td>{companyName}</td>}
+      {showCompany && <td data-col="company">{companyName}</td>}
       <StatusCell driverId={id} />
       <TextCell driverId={id} field="pu_location" />
       <PrebookCell driverId={id} />
       <TextCell driverId={id} field="current_location" />
       <ReadyCell driverId={id} />
       <CurrentCell driverId={id} />
-      <td data-field="required">{money(required)}</td>
+      <td data-field="required" data-col="required">{money(required)}</td>
       <TextCell driverId={id} field="notes" className="notes" />
       <HomeCell driverId={id} />
       <UpdatedCell driverId={id} />

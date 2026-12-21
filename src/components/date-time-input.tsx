@@ -51,7 +51,7 @@ export function DateTimeInput({
   const badTime = time !== "" && time.length === 5 && !TIME_RE.test(time);
 
   return (
-    <div className="grid grid-cols-[1fr_4.5rem] gap-1.5">
+    <div className="grid grid-cols-[1fr_4.5rem] gap-1.5 max-md:grid-cols-[1fr_5.25rem]">
       <Input
         id={id}
         type="date"
@@ -71,7 +71,7 @@ export function DateTimeInput({
         inputMode="numeric"
         autoComplete="off"
         maxLength={5}
-        className="text-center tabular-nums"
+        className="text-center tabular-nums max-md:px-1"
         value={time}
         aria-invalid={invalid || badTime || undefined}
         onChange={(e) => {

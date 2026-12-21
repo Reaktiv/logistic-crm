@@ -45,23 +45,23 @@ const ZONE_COLOR: Record<string, string> = {
 export function ZoneClocks() {
   const sec = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   return (
-    <div className="mx-auto flex items-stretch gap-1.5" data-testid="zone-clocks" aria-label="Current time in US time zones">
+    <div className="mx-auto flex items-stretch gap-1.5 max-md:order-first max-md:grid max-md:w-full max-md:grid-cols-4" data-testid="zone-clocks" aria-label="Current time in US time zones">
       {ZONES_WEST_TO_EAST.map((z) => {
         const c = sec ? clock(sec, z.value) : null;
         return (
           <div
             key={z.value}
             title={z.value}
-            className="flex min-w-[6.75rem] items-baseline justify-center gap-1.5 rounded-md px-2 py-1 text-neutral-900"
+            className="flex items-baseline justify-center gap-1.5 rounded-md px-2 py-1 text-neutral-900 max-md:gap-1 max-md:px-1 md:min-w-[6.75rem]"
             style={{ backgroundColor: ZONE_COLOR[z.value] }}
           >
             {/* EST in winter, EDT in summer: the label follows the real zone name */}
             <span className="text-[11px] font-bold">{c?.zone ?? z.label}</span>
             <span className="text-sm font-bold tabular-nums">
               {c?.time ?? "--:--"}
-              <span className="text-[11px] font-medium opacity-75">:{c?.seconds ?? "--"}</span>
+              <span className="text-[11px] font-medium opacity-75 max-md:hidden">:{c?.seconds ?? "--"}</span>
             </span>
-            <span className="text-[11px] font-medium opacity-80">{c?.day ?? ""}</span>
+            <span className="text-[11px] font-medium opacity-80 max-md:hidden">{c?.day ?? ""}</span>
           </div>
         );
       })}
