@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { LoadSearch } from "@/components/load-search";
 import { LoadSheet } from "@/components/load-sheet";
 import { getSupabase } from "@/lib/supabase/client";
 import { startRealtime, stopRealtime } from "@/lib/realtime";
@@ -97,6 +98,7 @@ function SidebarRail() {
       <Button size="icon" aria-label="Add load" title="Add load" onClick={() => openLoadSheet()}>
         <Plus className="size-4" />
       </Button>
+      <LoadSearch compact />
       <span
         data-testid="connection"
         data-state={connection}
@@ -146,6 +148,9 @@ function SidebarFull() {
         <Button className="w-full justify-start gap-1.5" onClick={() => openLoadSheet()}>
           <Plus className="size-4" /> Add load
         </Button>
+        <div className="mt-2">
+          <LoadSearch />
+        </div>
       </div>
       <nav className="flex-1 space-y-0.5 overflow-auto px-3">
         {NAV.map((n) => link(n.href, n.label))}

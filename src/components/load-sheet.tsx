@@ -24,8 +24,8 @@ export function LoadSheet() {
 
   return (
     <Sheet open={open} onOpenChange={(o) => !o && closeLoadSheet()}>
-      <SheetContent className="w-full gap-0 overflow-y-auto data-[side=right]:sm:max-w-md">
-        <SheetHeader className="border-b">
+      <SheetContent side="bottom" className="max-h-[92vh] gap-0 overflow-y-auto rounded-t-xl">
+        <SheetHeader className="mx-auto w-full max-w-5xl">
           <SheetTitle>{loadId ? "Edit load" : "Add load"}</SheetTitle>
           <SheetDescription>
             {loadId ? "Changes appear on every open screen." : "Book a load exactly as it shows on Relay."}
@@ -217,8 +217,8 @@ function LoadForm({ loadId }: { loadId: string | null }) {
       : [...TIMEZONES, { label: current, value: current }];
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-1 flex-col" noValidate>
-      <div className="flex-1 space-y-3 p-4">
+    <form onSubmit={onSubmit} className="flex flex-1 flex-col border-t" noValidate>
+      <div className="mx-auto grid w-full max-w-5xl flex-1 content-start gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Load ID" htmlFor="load_id" error={show("load_id")}>
           <Input
             id="load_id"
@@ -281,7 +281,7 @@ function LoadForm({ loadId }: { loadId: string | null }) {
           </NativeSelect>
         </Field>
 
-        <div className="grid grid-cols-[1fr_5.5rem] gap-3">
+        <div className="grid grid-cols-[1fr_5.5rem] gap-3 sm:col-span-2">
           <Field label="Pickup date & time" htmlFor="pickup_local" error={show("pickup_local")}>
             <Input id="pickup_local" type="datetime-local" value={f.pickup_local} onChange={(e) => set("pickup_local", e.target.value)} />
           </Field>
@@ -295,11 +295,11 @@ function LoadForm({ loadId }: { loadId: string | null }) {
             </NativeSelect>
           </Field>
         </div>
-        <Field label="Pickup location" htmlFor="pickup_location" error={show("pickup_location")}>
+        <Field className="sm:col-span-2" label="Pickup location" htmlFor="pickup_location" error={show("pickup_location")}>
           <Input id="pickup_location" placeholder="City, ST" value={f.pickup_location} onChange={(e) => set("pickup_location", e.target.value)} />
         </Field>
 
-        <div className="grid grid-cols-[1fr_5.5rem] gap-3">
+        <div className="grid grid-cols-[1fr_5.5rem] gap-3 sm:col-span-2">
           <Field label="Drop-off date & time" htmlFor="dropoff_local" error={show("dropoff_local")}>
             <Input id="dropoff_local" type="datetime-local" value={f.dropoff_local} aria-invalid={Boolean(show("dropoff_local"))} onChange={(e) => set("dropoff_local", e.target.value)} />
           </Field>
@@ -313,11 +313,11 @@ function LoadForm({ loadId }: { loadId: string | null }) {
             </NativeSelect>
           </Field>
         </div>
-        <Field label="Drop-off location" htmlFor="dropoff_location" error={show("dropoff_location")}>
+        <Field className="sm:col-span-2" label="Drop-off location" htmlFor="dropoff_location" error={show("dropoff_location")}>
           <Input id="dropoff_location" placeholder="City, ST" value={f.dropoff_location} onChange={(e) => set("dropoff_location", e.target.value)} />
         </Field>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:col-span-2">
           <Field label="Miles" htmlFor="miles" error={show("miles")}>
             <Input id="miles" inputMode="decimal" autoComplete="off" placeholder="1194" value={f.miles} aria-invalid={Boolean(show("miles"))} onChange={(e) => set("miles", e.target.value)} />
           </Field>
@@ -338,7 +338,7 @@ function LoadForm({ loadId }: { loadId: string | null }) {
           </Field>
         )}
 
-        <dl className="grid grid-cols-2 gap-3 rounded-lg border bg-neutral-50 px-3 py-2 text-sm">
+        <dl className={cn("grid grid-cols-2 gap-3 self-end rounded-lg border bg-neutral-50 px-3 py-2 text-sm", loadId ? "lg:col-span-1 sm:col-span-2" : "sm:col-span-2")}>
           <div>
             <dt className="text-xs text-muted-foreground">$/mile</dt>
             <dd className="font-medium tabular-nums" data-testid="preview-rpm">{rpm != null ? money(rpm) : "—"}</dd>
@@ -350,19 +350,21 @@ function LoadForm({ loadId }: { loadId: string | null }) {
         </dl>
 
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="col-span-full text-sm text-red-600">
             {error}
           </p>
         )}
       </div>
 
-      <div className="sticky bottom-0 flex justify-end gap-2 border-t bg-white p-4">
-        <Button type="button" variant="outline" onClick={closeLoadSheet}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={saving || duplicate}>
-          {saving ? "Saving…" : loadId ? "Save changes" : "Save load"}
-        </Button>
+      <div className="sticky bottom-0 border-t bg-white">
+        <div className="mx-auto flex w-full max-w-5xl justify-end gap-2 p-4">
+          <Button type="button" variant="outline" onClick={closeLoadSheet}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={saving || duplicate}>
+            {saving ? "Saving…" : loadId ? "Save changes" : "Save load"}
+          </Button>
+        </div>
       </div>
     </form>
   );
@@ -372,15 +374,17 @@ function Field({
   label,
   htmlFor,
   error,
+  className,
   children,
 }: {
   label: string;
+  className?: string;
   htmlFor?: string;
   error?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-1">
+    <div className={cn("space-y-1", className)}>
       <Label htmlFor={htmlFor} className="text-xs text-neutral-600">
         {label}
       </Label>

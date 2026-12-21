@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/native-select";
 import { applyDbChange } from "@/lib/data";
@@ -120,8 +121,9 @@ export function CrudTable({
         </tbody>
       </table>
 
-      <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="sm:max-w-md">
+      <Sheet open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+        <SheetContent side="bottom" className="max-h-[92vh] overflow-y-auto rounded-t-xl p-4">
+          <div className="mx-auto w-full max-w-md">
           {editing !== null && (
             <RowForm
               key={editing === "new" ? "new" : editing.id}
@@ -132,8 +134,9 @@ export function CrudTable({
               onDone={() => setEditing(null)}
             />
           )}
-        </DialogContent>
-      </Dialog>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <Dialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
         <DialogContent className="sm:max-w-sm">
