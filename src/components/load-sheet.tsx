@@ -243,7 +243,7 @@ function LoadForm({ loadId }: { loadId: string | null }) {
             id="company"
             value={companyId}
             // tinted with the company's own colour (Settings -> Companies)
-            className={companyColor ? "font-medium" : undefined}
+            className={cn("color-select", companyColor && "font-medium")}
             style={
               companyColor
                 ? {
@@ -260,12 +260,25 @@ function LoadForm({ loadId }: { loadId: string | null }) {
               if (driver && driver.company_id !== id) setF((prev) => ({ ...prev, driver_id: "" }));
             }}
           >
-            <option value="" className="bg-white font-normal text-neutral-900">—</option>
+            <option value="" className="border-neutral-300 bg-white font-normal text-neutral-500">—</option>
             {Object.values(companies)
               .filter((c) => c.is_active || c.id === companyId)
               .sort(byOrder)
               .map((c) => (
-                <option key={c.id} value={c.id} className="bg-white font-normal text-neutral-900">
+                <option
+                  key={c.id}
+                  value={c.id}
+                  className="border-neutral-300 bg-white text-neutral-900"
+                  style={
+                    c.color
+                      ? {
+                          backgroundColor: `color-mix(in srgb, ${c.color} 14%, white)`,
+                          borderColor: `color-mix(in srgb, ${c.color} 45%, white)`,
+                          color: `color-mix(in srgb, ${c.color} 70%, black)`,
+                        }
+                      : undefined
+                  }
+                >
                   {c.name}
                 </option>
               ))}
@@ -359,11 +372,11 @@ function LoadForm({ loadId }: { loadId: string | null }) {
             <NativeSelect
               id="status"
               value={f.status}
-              className={cn("font-medium", LOAD_STATUS_STYLE[f.status])}
+              className={cn("color-select font-medium", LOAD_STATUS_STYLE[f.status])}
               onChange={(e) => set("status", e.target.value as LoadStatus)}
             >
               {LOAD_STATUSES.map((s) => (
-                <option key={s.value} value={s.value} className="bg-white font-normal text-neutral-900">
+                <option key={s.value} value={s.value} className={LOAD_STATUS_STYLE[s.value]}>
                   {s.label}
                 </option>
               ))}

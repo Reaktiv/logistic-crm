@@ -416,3 +416,55 @@
 .grid-table td[data-remote] {
   box-shadow: inset 0 0 0 2px var(--remote-color);
 }
+
+/* ---------------------------------------------------------------------------
+   Coloured form selects (load status, company): in browsers with customizable
+   selects the open list shows every choice as a pill in its own colour, with a
+   green tick on the current one and no hover bar. Elsewhere: the browser's list.
+   --------------------------------------------------------------------------- */
+@supports (appearance: base-select) {
+  .color-select,
+  .color-select::picker(select) {
+    appearance: base-select;
+  }
+  .color-select {
+    align-items: center;
+    justify-content: space-between;
+  }
+  .color-select::picker(select) {
+    margin-top: 4px;
+    padding: 5px;
+    border: 1px solid #c7c7c7;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+  }
+  .color-select option {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 3px 0;
+    padding: 4px 12px 4px 6px;
+    border-width: 1px;
+    border-style: solid;
+    border-radius: 9999px;
+    outline-offset: 1px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .color-select option::checkmark {
+    content: "\2713" / "";
+    display: grid;
+    place-items: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #fff;
+    color: #16a34a;
+    font: 900 12px Arial, Helvetica, sans-serif;
+  }
+  .color-select option:not(:checked)::checkmark {
+    visibility: hidden;
+  }
+}
