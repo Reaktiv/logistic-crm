@@ -34,7 +34,8 @@ test("unauthenticated visitors only see the login page", async ({ page }) => {
 test("a typed character appears on another screen in under 1 second", async ({ browser }) => {
   const a = await openScreen(browser);
   const b = await openScreen(browser);
-  await expect(a.getByTestId("connection")).toContainText("2 screens online");
+  // at least these two (a dispatcher may have the app open while the tests run)
+  await expect(a.getByTestId("connection")).toContainText(/([2-9]|\d{2,}) screens online/);
 
   const driver = "Jasur";
   const before = await notes(a, driver).inputValue();
@@ -90,10 +91,12 @@ test("a load added on one screen appears on the Update Board and Loads page of a
 
   await a.getByRole("button", { name: "Add load" }).click();
   await a.fill("#load_id", loadId);
+  await expect(a.getByRole("button", { name: "Driver" })).toBeDisabled();
+  await a.locator("#company").selectOption({ label: "SDH" });
   await a.getByRole("button", { name: "Driver" }).click();
-  await a.getByPlaceholder("Search driver or company…").fill(driver);
+  await expect(a.locator("[cmdk-item]")).toHaveCount(5); // only SDH drivers
+  await a.getByPlaceholder("Search driver…").fill(driver);
   await a.getByRole("option", { name: new RegExp(driver) }).click();
-  await expect(a.locator("#company")).toHaveValue("SDH");
   await expect(a.locator("#dispatcher")).not.toHaveValue("");
   await a.fill("#pickup_local", local(2));
   await a.fill("#pickup_location", "Dallas, TX");

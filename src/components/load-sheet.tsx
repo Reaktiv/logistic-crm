@@ -96,6 +96,8 @@ function LoadForm({ loadId }: { loadId: string | null }) {
   const dispatchers = useApp((s) => s.dispatchers);
 
   const [f, setF] = useState<FormState>(() => initialState(load));
+  // Form-only: narrows the driver list. The saved company always comes from the driver (in the database).
+  const [companyId, setCompanyId] = useState<string>(() => load?.company_id ?? "");
   // result of the last duplicate check, remembered together with the ID it was made for
   const [dupCheck, setDupCheck] = useState<{ id: string; exists: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -135,7 +137,6 @@ function LoadForm({ loadId }: { loadId: string | null }) {
   const duplicate = dupCheck !== null && dupCheck.id === f.load_id.trim() && dupCheck.exists;
 
   const driver = drivers[f.driver_id];
-  const company = driver ? companies[driver.company_id] : undefined;
   const dispatcher = dispatchers[f.dispatcher_id];
 
   const miles = isNumber(f.miles) ? Number(f.miles) : NaN;
@@ -149,6 +150,7 @@ function LoadForm({ loadId }: { loadId: string | null }) {
   const errors: Partial<Record<keyof FormState, string>> = {};
   if (!f.load_id.trim()) errors.load_id = "Load ID is required";
   else if (duplicate) errors.load_id = "This load already exists";
+  const companyError = !companyId ? "Choose a company" : undefined;
   if (!f.driver_id) errors.driver_id = "Choose a driver";
   if (!f.dispatcher_id) errors.dispatcher_id = "Choose a dispatcher";
   if (!f.pickup_local) errors.pickup_local = "Pickup date & time is required";
@@ -229,9 +231,33 @@ function LoadForm({ loadId }: { loadId: string | null }) {
           />
         </Field>
 
+        <Field label="Company" htmlFor="company" error={submitted ? companyError : undefined}>
+          <NativeSelect
+            id="company"
+            value={companyId}
+            onChange={(e) => {
+              const id = e.target.value;
+              setCompanyId(id);
+              // a driver from another company no longer fits: clear it
+              if (driver && driver.company_id !== id) setF((prev) => ({ ...prev, driver_id: "" }));
+            }}
+          >
+            <option value="">—</option>
+            {Object.values(companies)
+              .filter((c) => c.is_active || c.id === companyId)
+              .sort(byOrder)
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+          </NativeSelect>
+        </Field>
+
         <Field label="Driver" error={show("driver_id")}>
           <DriverPicker
             value={f.driver_id}
+            companyId={companyId}
             invalid={Boolean(show("driver_id"))}
             onChange={(id) => {
               const d = drivers[id];
@@ -241,24 +267,19 @@ function LoadForm({ loadId }: { loadId: string | null }) {
           />
         </Field>
 
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Company" htmlFor="company">
-            <Input id="company" readOnly tabIndex={-1} value={company?.name ?? ""} placeholder="from driver" className="bg-neutral-50" />
-          </Field>
-          <Field label="Dispatcher" htmlFor="dispatcher" error={show("dispatcher_id")}>
-            <NativeSelect id="dispatcher" value={f.dispatcher_id} onChange={(e) => set("dispatcher_id", e.target.value)}>
-              <option value="">—</option>
-              {Object.values(dispatchers)
-                .filter((d) => d.is_active || d.id === f.dispatcher_id)
-                .sort(byOrder)
-                .map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-            </NativeSelect>
-          </Field>
-        </div>
+        <Field label="Dispatcher" htmlFor="dispatcher" error={show("dispatcher_id")}>
+          <NativeSelect id="dispatcher" value={f.dispatcher_id} onChange={(e) => set("dispatcher_id", e.target.value)}>
+            <option value="">—</option>
+            {Object.values(dispatchers)
+              .filter((d) => d.is_active || d.id === f.dispatcher_id)
+              .sort(byOrder)
+              .map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+          </NativeSelect>
+        </Field>
 
         <div className="grid grid-cols-[1fr_5.5rem] gap-3">
           <Field label="Pickup date & time" htmlFor="pickup_local" error={show("pickup_local")}>
@@ -369,25 +390,35 @@ function Field({
   );
 }
 
-/** Searchable driver select, grouped by company. */
-function DriverPicker({ value, invalid, onChange }: { value: string; invalid?: boolean; onChange: (id: string) => void }) {
+/** Searchable driver select, limited to the chosen company. */
+function DriverPicker({
+  value,
+  companyId,
+  invalid,
+  onChange,
+}: {
+  value: string;
+  companyId: string;
+  invalid?: boolean;
+  onChange: (id: string) => void;
+}) {
   const drivers = useApp((s) => s.drivers);
-  const companies = useApp((s) => s.companies);
   const [open, setOpen] = useState(false);
 
-  const groups = useMemo(() => {
-    const list = Object.values(drivers).filter((d) => d.is_active || d.id === value);
-    return Object.values(companies)
-      .sort(byOrder)
-      .map((c) => ({ company: c, drivers: list.filter((d) => d.company_id === c.id).sort(byOrder) }))
-      .filter((g) => g.drivers.length);
-  }, [drivers, companies, value]);
+  const list = useMemo(
+    () =>
+      Object.values(drivers)
+        .filter((d) => d.company_id === companyId && (d.is_active || d.id === value))
+        .sort(byOrder),
+    [drivers, companyId, value],
+  );
 
   const selected = drivers[value];
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
+        disabled={!companyId}
         render={
           <button
             type="button"
@@ -396,38 +427,37 @@ function DriverPicker({ value, invalid, onChange }: { value: string; invalid?: b
             className={cn(
               "flex h-8 w-full items-center justify-between rounded-lg border border-input bg-white px-2.5 text-left text-sm outline-none",
               "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-invalid:border-destructive",
+              "disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:opacity-60",
             )}
           />
         }
       >
         <span className={cn("truncate", !selected && "text-muted-foreground")}>
-          {selected ? selected.name : "Search driver…"}
+          {selected ? selected.name : companyId ? "Search driver…" : "Choose a company first"}
         </span>
         <ChevronsUpDown className="size-3.5 shrink-0 opacity-50" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-(--anchor-width) min-w-72 p-0">
         <Command>
-          <CommandInput placeholder="Search driver or company…" />
+          <CommandInput placeholder="Search driver…" />
           <CommandList>
             <CommandEmpty>No driver found.</CommandEmpty>
-            {groups.map((g) => (
-              <CommandGroup key={g.company.id} heading={g.company.name}>
-                {g.drivers.map((d) => (
-                  <CommandItem
-                    key={d.id}
-                    value={`${d.name} ${g.company.name}`}
-                    data-checked={d.id === value}
-                    onSelect={() => {
-                      onChange(d.id);
-                      setOpen(false);
-                    }}
-                  >
-                    <span className="truncate">{d.name}</span>
-                    {d.is_team && <span className="rounded bg-neutral-200 px-1 text-[10px] font-medium">TEAM</span>}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ))}
+            <CommandGroup>
+              {list.map((d) => (
+                <CommandItem
+                  key={d.id}
+                  value={d.name}
+                  data-checked={d.id === value}
+                  onSelect={() => {
+                    onChange(d.id);
+                    setOpen(false);
+                  }}
+                >
+                  <span className="truncate">{d.name}</span>
+                  {d.is_team && <span className="rounded bg-neutral-200 px-1 text-[10px] font-medium">TEAM</span>}
+                </CommandItem>
+              ))}
+            </CommandGroup>
           </CommandList>
         </Command>
       </PopoverContent>
