@@ -140,29 +140,7 @@ export function Board() {
           Ready queue
         </label>
         <ZoneClocks />
-        <span className="text-xs text-neutral-500 max-md:hidden">{view.total} drivers</span>
-      </div>
-
-      {/* phones: the black band of the sheet as three tiles (the table below turns into cards) */}
-      <div className="mb-2 grid grid-cols-3 gap-2 md:hidden">
-        <div className="rounded-lg bg-black px-2 py-1.5 text-center text-white">
-          <div className="text-[11px] opacity-80">Ready trucks</div>
-          <div className="text-lg leading-tight font-bold">{view.counts.ready + view.counts.ready_today}</div>
-        </div>
-        <div className="rounded-lg bg-black px-2 py-1.5 text-center text-white">
-          <div className="text-[11px] opacity-80">Capacity</div>
-          <div className="text-lg leading-tight font-bold">{capacity}</div>
-        </div>
-        <div className="rounded-lg bg-black px-2 py-1.5 text-center text-white">
-          <div className="text-[11px] opacity-80">Drivers</div>
-          <div className="text-lg leading-tight font-bold">{view.total}</div>
-        </div>
-        <div className="col-span-3 text-center text-xs text-neutral-600">
-          {formatLongDate(dateInTz(now, tz))} ·{" "}
-          {DRIVER_STATUSES.filter((s) => view.counts[s.value] > 0)
-            .map((s) => `${s.label}: ${view.counts[s.value]}`)
-            .join(" · ")}
-        </div>
+        <span className="text-xs text-neutral-500">{view.total} drivers</span>
       </div>
 
       <div className="overflow-x-auto">

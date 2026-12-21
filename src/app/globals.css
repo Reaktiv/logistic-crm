@@ -474,184 +474,27 @@
    =========================================================================== */
 @media (max-width: 767px) {
   /* 16px form text: iOS zooms the page when a smaller field gets focus */
-  input,
-  select,
+  input:not(.cell-input),
+  select:not(.pill-wrap select),
   textarea {
     font-size: 16px !important;
   }
 
-  /* ---- Update Board: every driver row becomes a card ---------------------- */
-  .sheet {
-    display: block;
-    width: 100% !important;
-    min-width: 0 !important;
-    font-size: 14px;
-    line-height: 1.25;
-    background: transparent;
+  /* ---- Update Board: stays the same sheet as on a computer; swipe sideways to see
+     the other columns while the driver name stays in place ------------------------ */
+  .sheet tr[data-driver] td[data-col="driver"],
+  .sheet .head th:first-child,
+  .sheet .section td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 3;
   }
-  .sheet colgroup,
-  .sheet thead {
-    display: none;
-  }
-  .sheet tbody,
-  .sheet tr,
-  .sheet td {
-    display: block;
-  }
-  .sheet td {
-    height: auto;
-    border: 0;
-  }
-  .sheet tr.section {
-    margin: 14px 0 8px;
-  }
-  .sheet tr.section td {
-    height: auto;
-    padding: 7px 12px;
-    border-radius: 8px;
-    text-align: left;
-    font-size: 15px;
-  }
-  .sheet tr.section td:empty {
-    display: none;
-  }
-  .sheet tr[data-driver] {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 8px 10px;
-    margin-bottom: 10px;
-    padding: 12px;
-    border: 1px solid #d4d4d4;
-    border-radius: 12px;
-    background: #fff;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
-  }
-  .sheet tr[data-driver] td {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    min-width: 0;
-    padding: 0;
-    overflow: visible;
-    text-align: left;
-    white-space: normal;
-    background: transparent;
-  }
-  .sheet tr[data-driver] td[data-col]::before {
-    margin-bottom: 3px;
-    font: 500 11px/1 var(--font-sans), system-ui, sans-serif;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: #737373;
-  }
-  .sheet td[data-col="status"]::before { content: "Status"; }
-  .sheet td[data-col="prebook"]::before { content: "Prebook"; }
-  .sheet td[data-col="company"]::before { content: "Company"; }
-  .sheet td[data-col="current_location"]::before { content: "Current location"; }
-  .sheet td[data-col="pu_location"]::before { content: "PU location"; }
-  .sheet td[data-col="ready"]::before { content: "Ready time"; }
-  .sheet td[data-col="gross"]::before { content: "Current"; }
-  .sheet td[data-col="required"]::before { content: "Required"; }
-  .sheet td[data-col="notes"]::before { content: "Notes"; }
-  .sheet td[data-col="home"]::before { content: "Home by"; }
-  .sheet td[data-col="updated"]::before { content: "Updated"; }
-
   .sheet tr[data-driver] td[data-col="driver"] {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-start;
-    font-size: 17px;
-  }
-  .sheet tr[data-driver] td[data-col="ready"],
-  .sheet tr[data-driver] td[data-col="notes"] {
-    grid-column: 1 / -1;
-  }
-  /* reading order on a card: who, status, where, when, money, notes */
-  .sheet td[data-col="driver"] { order: 0; }
-  .sheet td[data-col="company"] { order: 1; grid-column: 1 / -1; }
-  .sheet td[data-col="status"] { order: 2; }
-  .sheet td[data-col="prebook"] { order: 3; }
-  .sheet td[data-col="current_location"] { order: 4; }
-  .sheet td[data-col="pu_location"] { order: 5; }
-  .sheet td[data-col="ready"] { order: 6; }
-  .sheet td[data-col="gross"] { order: 7; }
-  .sheet td[data-col="required"] { order: 8; }
-  .sheet td[data-col="notes"] { order: 9; }
-  .sheet td[data-col="home"] { order: 10; }
-  .sheet td[data-col="updated"] { order: 11; }
-
-  .sheet tr[data-driver] td[data-col="gross"],
-  .sheet tr[data-driver] td[data-col="required"],
-  .sheet tr[data-driver] td[data-col="company"] {
-    font-size: 16px;
-  }
-  .sheet tr[data-driver] td.updated {
-    font-size: 14px;
-  }
-
-  /* touch-sized controls */
-  .sheet tr[data-driver] .cell-input,
-  .sheet tr[data-driver] .cell-button {
-    height: 40px;
-    padding: 0 10px;
-    border: 1px solid #d4d4d4;
-    border-radius: 8px;
     background: #fff;
-    color: #000;
-    text-align: left;
+    box-shadow: 1px 0 0 #c9c9c9;
   }
-  .sheet tr[data-driver] .cell-button {
-    font-size: 15px;
-  }
-  .sheet tr[data-driver] td.notes .cell-input {
-    border-color: #990000;
-    background: #990000;
-    color: #fff;
-  }
-  .sheet tr[data-driver] td.home-soon .cell-button {
-    border-color: #e8c66a;
-    background: #fff2cc;
-    color: #b45f06;
-  }
-  .sheet tr[data-driver] td.home-late .cell-button {
-    border-color: #e39a9a;
-    background: #f4cccc;
-    color: #990000;
-  }
-  .sheet tr[data-driver] .pill-wrap {
-    height: 40px;
-  }
-  .sheet tr[data-driver] .pill-wrap::after {
-    top: 17px;
-    right: 12px;
-  }
-  .sheet tr[data-driver] .pill-wrap select {
-    height: 40px;
-    padding: 0 26px 0 12px;
-  }
-  /* the focus / "someone else is here" outline goes on the control, not on the invisible cell */
-  .sheet tr[data-driver] td:focus-within,
-  .sheet tr[data-driver] td.notes:focus-within {
-    box-shadow: none;
-  }
-  .sheet tr[data-driver] td:focus-within .cell-input,
-  .sheet tr[data-driver] td:focus-within .cell-button {
-    border-color: #1a73e8;
-    box-shadow: 0 0 0 2px #1a73e8;
-  }
-  .sheet tr[data-driver] td[data-remote] {
-    border-radius: 8px;
-    box-shadow: 0 0 0 2px var(--remote-color);
-  }
-  .sheet tr[data-driver] td[data-remote]::after {
-    display: none;
-  }
-
-  .sheet tr[data-driver] .pill-wrap select {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  .sheet .head th:first-child {
+    z-index: 6;
   }
 
   /* ---- plain tables (Dispatchers, Settings): swipe sideways inside the table ---- */
