@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { ChevronDown, Plus } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { ChevronDown, Menu, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -51,7 +51,63 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+// Sidebar open/closed is remembered per browser.
+const SIDEBAR_KEY = "sidebar-closed";
+const SIDEBAR_EVENT = "sidebar-change";
+function subscribeSidebar(cb: () => void) {
+  window.addEventListener(SIDEBAR_EVENT, cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener(SIDEBAR_EVENT, cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+function setSidebarClosed(closed: boolean) {
+  try {
+    if (closed) localStorage.setItem(SIDEBAR_KEY, "1");
+    else localStorage.removeItem(SIDEBAR_KEY);
+  } catch {
+    // storage unavailable: the choice just is not remembered
+  }
+  window.dispatchEvent(new Event(SIDEBAR_EVENT));
+}
+function readSidebarClosed() {
+  try {
+    return localStorage.getItem(SIDEBAR_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 function Sidebar() {
+  const closed = useSyncExternalStore(subscribeSidebar, readSidebarClosed, () => false);
+  return closed ? <SidebarRail /> : <SidebarFull />;
+}
+
+/** Closed sidebar: a thin strip with just enough to reopen it, add a load and see the connection. */
+function SidebarRail() {
+  const connection = useApp((s) => s.connection);
+  const live = connection === "live";
+  const iconButton = "grid size-8 place-items-center rounded-md text-neutral-700 hover:bg-neutral-200/60";
+  return (
+    <aside className="flex w-11 shrink-0 flex-col items-center gap-2 border-r bg-neutral-50 py-3">
+      <button type="button" aria-label="Open sidebar" title="Open sidebar" className={iconButton} onClick={() => setSidebarClosed(false)}>
+        <Menu className="size-4" />
+      </button>
+      <Button size="icon" aria-label="Add load" title="Add load" onClick={() => openLoadSheet()}>
+        <Plus className="size-4" />
+      </Button>
+      <span
+        data-testid="connection"
+        data-state={connection}
+        title={live ? "Live" : "Reconnecting…"}
+        className={cn("mt-auto mb-1 size-2 rounded-full", live ? "bg-green-600" : "animate-pulse bg-amber-500")}
+      />
+    </aside>
+  );
+}
+
+function SidebarFull() {
   const pathname = usePathname();
   // Settings is a collapsible group: closed by default, already open when a settings page is shown.
   const [settingsOpen, setSettingsOpen] = useState(() => pathname.startsWith("/settings"));
@@ -74,7 +130,18 @@ function Sidebar() {
 
   return (
     <aside className="flex w-48 shrink-0 flex-col border-r bg-neutral-50">
-      <div className="px-4 pt-4 pb-3 text-sm font-semibold tracking-tight">Dispatch CRM</div>
+      <div className="flex items-center justify-between pt-3 pr-2 pb-2 pl-4">
+        <span className="text-sm font-semibold tracking-tight">Dispatch CRM</span>
+        <button
+          type="button"
+          aria-label="Close sidebar"
+          title="Close sidebar"
+          className="grid size-7 place-items-center rounded-md text-neutral-600 hover:bg-neutral-200/60 hover:text-neutral-950"
+          onClick={() => setSidebarClosed(true)}
+        >
+          <X className="size-4" />
+        </button>
+      </div>
       <div className="px-3 pb-3">
         <Button className="w-full justify-start gap-1.5" onClick={() => openLoadSheet()}>
           <Plus className="size-4" /> Add load
