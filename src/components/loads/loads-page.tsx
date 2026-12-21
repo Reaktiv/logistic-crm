@@ -6,7 +6,7 @@ import { NativeSelect } from "@/components/native-select";
 import { ensureWeekLoaded } from "@/lib/data";
 import { formatShortInTz, formatWeek, money, number } from "@/lib/format";
 import { byOrder, cellKey, openLoadSheet, useApp } from "@/lib/store";
-import { LOAD_STATUSES, type Load, type LoadStatus } from "@/lib/types";
+import { LOAD_STATUSES, loadCounts, type Load, type LoadStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const STATUS_STYLE: Record<LoadStatus, string> = {
@@ -14,6 +14,8 @@ const STATUS_STYLE: Record<LoadStatus, string> = {
   in_transit: "bg-amber-100 text-amber-800",
   delivered: "bg-green-100 text-green-800",
   cancelled: "bg-neutral-200 text-neutral-600",
+  rejected: "bg-red-100 text-red-800",
+  removed: "bg-neutral-200 text-neutral-600",
   tonu: "bg-neutral-200 text-neutral-600",
 };
 const STATUS_LABEL = Object.fromEntries(LOAD_STATUSES.map((s) => [s.value, s.label])) as Record<LoadStatus, string>;
@@ -48,13 +50,13 @@ export function LoadsPage() {
       .sort((a, b) => (a[0] < b[0] ? 1 : -1)) // newest week first
       .map(([weekStart, list]) => {
         list.sort((a, b) => Date.parse(a.pickup_at) - Date.parse(b.pickup_at) || a.load_id.localeCompare(b.load_id));
-        // totals: cancelled loads never count
-        const counted = list.filter((l) => l.status !== "cancelled");
+        // totals: cancelled / rejected / removed loads never count
+        const counted = list.filter((l) => loadCounts(l.status));
         const miles = counted.reduce((sum, l) => sum + l.miles, 0);
         const gross = counted.reduce((sum, l) => sum + l.rate, 0);
-        // row numbers restart at 1 every week; cancelled loads are not numbered, so the last number = the load count
+        // row numbers restart at 1 every week; loads that do not count are not numbered, so the last number = the load count
         let n = 0;
-        const rows = list.map((l) => ({ id: l.id, no: l.status === "cancelled" ? null : ++n }));
+        const rows = list.map((l) => ({ id: l.id, no: loadCounts(l.status) ? ++n : null }));
         return { weekStart, rows, count: counted.length, miles, gross, rpm: miles > 0 ? gross / miles : 0 };
       });
   }, [loads, week, loadsFrom, dispatcherId, driverId, companyId, status]);
@@ -140,7 +142,7 @@ export function LoadsPage() {
                   <td />
                   <td className="num">{money(g.gross)}</td>
                   <td className="num">{money(g.rpm)}</td>
-                  <td colSpan={3} className="font-normal! text-neutral-500">avg $/mile · cancelled excluded</td>
+                  <td colSpan={3} className="font-normal! text-neutral-500">avg $/mile · cancelled, rejected, removed excluded</td>
                 </tr>
               </Fragment>
             ))}
@@ -188,7 +190,7 @@ const LoadRow = memo(function LoadRow({ id, no }: { id: string; no: number | nul
   const driver = useApp((s) => s.drivers[l?.driver_id ?? ""]?.name ?? "");
   const dispatcher = useApp((s) => s.dispatchers[l?.dispatcher_id ?? ""]?.name ?? "");
   if (!l) return null;
-  const muted = l.status === "cancelled" || l.status === "tonu";
+  const muted = !loadCounts(l.status) || l.status === "tonu";
   const asMoney = (v: string) => (Number.isFinite(Number(v)) && v !== "" ? money(Number(v)) : v);
 
   return (
@@ -201,7 +203,7 @@ const LoadRow = memo(function LoadRow({ id, no }: { id: string; no: number | nul
       <LiveCell loadId={id} field="dropoff_location">{l.dropoff_location}</LiveCell>
       <LiveCell loadId={id} field="miles" className="num">{number(l.miles)}</LiveCell>
       <td>{driver}</td>
-      <LiveCell loadId={id} field="rate" className={cn("num", l.status === "cancelled" && "strike")} format={asMoney}>
+      <LiveCell loadId={id} field="rate" className={cn("num", !loadCounts(l.status) && "strike")} format={asMoney}>
         {money(l.rate)}
       </LiveCell>
       <td className="num">{money(l.rpm)}</td>

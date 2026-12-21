@@ -29,8 +29,13 @@ export const LOAD_STATUSES: { value: LoadStatus; label: string }[] = [
   { value: "in_transit", label: "In transit" },
   { value: "delivered", label: "Delivered" },
   { value: "cancelled", label: "Cancelled" },
+  { value: "rejected", label: "Rejected" },
+  { value: "removed", label: "Removed" },
   { value: "tonu", label: "TONU" },
 ];
+
+/** Same rule as load_counts() in the database: these loads are left out of every total. */
+export const loadCounts = (status: LoadStatus) => status !== "cancelled" && status !== "rejected" && status !== "removed";
 
 /** Timezone choices offered in forms (label -> IANA zone). */
 export const TIMEZONES = [

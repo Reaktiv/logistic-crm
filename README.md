@@ -114,7 +114,7 @@ The web app (and the future bot) only call tables / views / RPCs; React contains
 | Duplicate load ID | `loads.load_id_norm` (uppercase, whitespace removed) is unique → error `This load already exists` (SQLSTATE `23505`) |
 | Company auto-filled from driver, dispatcher defaults to the driver's | `loads_before_write` trigger |
 | "Load saved" → driver becomes Covered / Prebook, PU location, ready time | `loads_after_insert_driver` trigger |
-| Status automation over time | `run_status_job()` every 5 min via `pg_cron` |
+| Status automation over time | `run_status_job()` every minute via `pg_cron` |
 | Totals (cancelled loads excluded) | views `v_driver_board`, `v_dispatcher_week` |
 | Audit trail | `driver_status_log`, `load_log` (triggers) |
 | Access | RLS: `authenticated` = full access, `anon` = nothing; Realtime topic `crm` is private |
@@ -126,7 +126,7 @@ When a load is **added** (booked / in transit, drop-off still ahead): driver →
 are already delivered / cancelled / TONU do not touch the board. A driver who is currently rolling
 on another in-transit load stays `on_the_way` (the new load is their prebook).
 
-Every 5 minutes `run_status_job()`:
+Every minute `run_status_job()`:
 
 1. **Pickup passed** — load `booked → in_transit`; driver `covered → on_the_way`.
 2. **Drop-off passed** — load `in_transit → delivered`; driver's `current_location` = drop-off location, then

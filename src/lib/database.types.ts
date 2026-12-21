@@ -290,6 +290,9 @@ isOneToOne: false
 "is_valid_tz":
 { Args: { "p_tz": string }; Returns: boolean
                            },
+"load_counts":
+{ Args: { "p_status": Database["public"]['Enums']["load_status"] }; Returns: boolean
+                           },
 "load_id_exists":
 { Args: { "p_exclude_id"?: string,"p_load_id": string }; Returns: boolean
                            },
@@ -369,7 +372,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "driver_status": "ready"|"sleep"|"ready_today"|"on_the_way"|"covered"|"home"|"not_ready","load_status": "booked"|"in_transit"|"delivered"|"cancelled"|"tonu"
+            "driver_status": "ready"|"sleep"|"ready_today"|"on_the_way"|"covered"|"home"|"not_ready","load_status": "booked"|"in_transit"|"delivered"|"cancelled"|"tonu"|"rejected"|"removed"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -489,7 +492,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "driver_status": ["ready", "sleep", "ready_today", "on_the_way", "covered", "home", "not_ready"],"load_status": ["booked", "in_transit", "delivered", "cancelled", "tonu"]
+            "driver_status": ["ready", "sleep", "ready_today", "on_the_way", "covered", "home", "not_ready"],"load_status": ["booked", "in_transit", "delivered", "cancelled", "tonu", "rejected", "removed"]
           }
         }
 } as const

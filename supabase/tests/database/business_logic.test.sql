@@ -1,7 +1,7 @@
 -- DB business-logic tests (pgTAP). Run with: npm run test:db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(33);
 
 -- Fixtures ------------------------------------------------------------------
 update public.settings set business_tz = 'America/New_York', default_commission_pct = 1.5;
@@ -126,6 +126,19 @@ select is(
    where w.dispatcher_id = '00000000-0000-0000-0000-0000000000d1'),
   11600.00::numeric, -- WEEK-EDGE-1 + WEEK-EDGE-2 + COMM-1 + COMM-2, without the cancelled LIVE-1
   'and is excluded from dispatcher gross / commission');
+
+-- Rejected and removed loads follow the same rule
+update public.loads set status = 'rejected' where load_id = 'COMM-1';
+update public.loads set status = 'removed' where load_id = 'COMM-2';
+select is(
+  (select count(*)::int from public.loads
+   where load_id in ('COMM-1', 'COMM-2') and public.load_counts(status)),
+  0, 'rejected and removed loads do not count');
+select is(
+  (select sum(w.gross) from public.v_dispatcher_week w
+   where w.dispatcher_id = '00000000-0000-0000-0000-0000000000d1'),
+  (11600.00 - (select sum(rate) from public.loads where load_id in ('COMM-1', 'COMM-2')))::numeric,
+  'and leave the dispatcher totals');
 
 select * from finish();
 rollback;

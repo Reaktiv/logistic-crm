@@ -37,7 +37,7 @@ update public.drivers set status = 'on_the_way', prebook = true
 update public.drivers set status = 'home' where id = '00000000-0000-0000-0000-0000000000a4';
 
 select is((select jobname from cron.job where jobname = 'dispatch-status-job'), 'dispatch-status-job', 'the job is scheduled in pg_cron');
-select is((select schedule from cron.job where jobname = 'dispatch-status-job'), '*/5 * * * *', 'every 5 minutes');
+select is((select schedule from cron.job where jobname = 'dispatch-status-job'), '* * * * *', 'every minute');
 
 select lives_ok($$ select public.run_status_job() $$, 'run_status_job() runs');
 
