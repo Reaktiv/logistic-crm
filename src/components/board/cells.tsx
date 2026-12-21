@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { DateTimeInput } from "@/components/date-time-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -217,7 +218,7 @@ function ReadyEditor({
       }}
     >
       <Label className="text-xs">Ready time</Label>
-      <Input type="datetime-local" autoFocus value={local} onChange={(e) => setLocal(e.target.value)} />
+      <DateTimeInput autoFocus value={local} onChange={setLocal} />
       <NativeSelect aria-label="ready timezone" value={tz} onChange={(e) => setTz(e.target.value)}>
         {zones.map((t) => (
           <option key={t.value} value={t.value}>
@@ -229,7 +230,7 @@ function ReadyEditor({
         <Button type="button" variant="outline" size="sm" onClick={() => void save(null)}>
           Unknown
         </Button>
-        <Button type="submit" size="sm">
+        <Button type="submit" size="sm" disabled={!local}>
           Save
         </Button>
       </div>

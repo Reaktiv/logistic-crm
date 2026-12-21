@@ -5,6 +5,7 @@ import { ChevronsUpDown } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { DateTimeInput } from "@/components/date-time-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -283,7 +284,7 @@ function LoadForm({ loadId }: { loadId: string | null }) {
 
         <div className="grid grid-cols-[1fr_5.5rem] gap-3 sm:col-span-2">
           <Field label="Pickup date & time" htmlFor="pickup_local" error={show("pickup_local")}>
-            <Input id="pickup_local" type="datetime-local" value={f.pickup_local} onChange={(e) => set("pickup_local", e.target.value)} />
+            <DateTimeInput id="pickup_local" value={f.pickup_local} invalid={Boolean(show("pickup_local"))} onChange={(v) => set("pickup_local", v)} />
           </Field>
           <Field label="Timezone" htmlFor="pickup_tz">
             <NativeSelect id="pickup_tz" value={f.pickup_tz} onChange={(e) => set("pickup_tz", e.target.value)}>
@@ -301,7 +302,7 @@ function LoadForm({ loadId }: { loadId: string | null }) {
 
         <div className="grid grid-cols-[1fr_5.5rem] gap-3 sm:col-span-2">
           <Field label="Drop-off date & time" htmlFor="dropoff_local" error={show("dropoff_local")}>
-            <Input id="dropoff_local" type="datetime-local" value={f.dropoff_local} aria-invalid={Boolean(show("dropoff_local"))} onChange={(e) => set("dropoff_local", e.target.value)} />
+            <DateTimeInput id="dropoff_local" value={f.dropoff_local} invalid={Boolean(show("dropoff_local"))} onChange={(v) => set("dropoff_local", v)} />
           </Field>
           <Field label="Timezone" htmlFor="dropoff_tz">
             <NativeSelect id="dropoff_tz" value={f.dropoff_tz} onChange={(e) => set("dropoff_tz", e.target.value)}>

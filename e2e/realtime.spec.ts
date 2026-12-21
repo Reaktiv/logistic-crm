@@ -98,9 +98,11 @@ test("a load added on one screen appears on the Update Board and Loads page of a
   await a.getByPlaceholder("Search driver…").fill(driver);
   await a.getByRole("option", { name: new RegExp(driver) }).click();
   await expect(a.locator("#dispatcher")).not.toHaveValue("");
-  await a.fill("#pickup_local", local(2));
+  await a.fill("#pickup_local", local(2).slice(0, 10));
+  await a.fill("#pickup_local_time", local(2).slice(11));
   await a.fill("#pickup_location", "Dallas, TX");
-  await a.fill("#dropoff_local", local(26));
+  await a.fill("#dropoff_local", local(26).slice(0, 10));
+  await a.fill("#dropoff_local_time", local(26).slice(11));
   await a.fill("#dropoff_location", "Memphis, TN");
   await a.fill("#miles", "450");
   await a.fill("#rate", "1350.50");
