@@ -135,7 +135,7 @@ export function CrudTable({
       <table className="grid-table" data-testid={`settings-${table}`}>
         <thead>
           <tr>
-            {reorder && <th className="w-0" />}
+            <th className="w-0 num">#</th>
             {fields.map((f) => (
               <th key={f.key} className={f.align === "right" ? "num" : undefined}>
                 {f.label}
@@ -145,7 +145,7 @@ export function CrudTable({
           </tr>
         </thead>
         <tbody>
-          {shown.map((row) => (
+          {shown.map((row, index) => (
             <tr
               key={row.id}
               data-row={String(row.name)}
@@ -171,11 +171,12 @@ export function CrudTable({
               onDrop={(e) => e.preventDefault()}
               onDragEnd={() => setDragId(null)}
             >
-              {reorder && (
-                <td className="text-neutral-400" title="Drag to reorder">
-                  <GripVertical className="size-4" />
-                </td>
-              )}
+              <td className="whitespace-nowrap text-neutral-500 tabular-nums" title={reorder ? "Drag to reorder" : undefined}>
+                <span className="flex items-center justify-end gap-1.5">
+                  {reorder && <GripVertical className="size-4 text-neutral-400" />}
+                  {index + 1}
+                </span>
+              </td>
               {fields.map((f) => (
                 <td key={f.key} className={f.align === "right" ? "num" : undefined}>
                   {f.render
@@ -203,7 +204,7 @@ export function CrudTable({
           ))}
           {rows.length === 0 && (
             <tr>
-              <td colSpan={fields.length + (reorder ? 2 : 1)} className="py-6! text-center! text-neutral-500">
+              <td colSpan={fields.length + 2} className="py-6! text-center! text-neutral-500">
                 Nothing here yet.
               </td>
             </tr>
