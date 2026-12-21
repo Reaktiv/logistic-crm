@@ -135,7 +135,7 @@ export function CrudTable({
       <table className="grid-table" data-testid={`settings-${table}`}>
         <thead>
           <tr>
-            <th className="w-0 num">#</th>
+            <th className="w-0">#</th>
             {fields.map((f) => (
               <th key={f.key} className={f.align === "right" ? "num" : undefined}>
                 {f.label}
@@ -172,9 +172,9 @@ export function CrudTable({
               onDragEnd={() => setDragId(null)}
             >
               <td className="whitespace-nowrap text-neutral-500 tabular-nums" title={reorder ? "Drag to reorder" : undefined}>
-                <span className="flex items-center justify-end gap-1.5">
-                  {reorder && <GripVertical className="size-4 text-neutral-400" />}
+                <span className="flex items-center gap-1.5">
                   {index + 1}
+                  {reorder && <GripVertical className="size-4 text-neutral-400" />}
                 </span>
               </td>
               {fields.map((f) => (
