@@ -33,6 +33,14 @@ function clock(sec: number, tz: string) {
 // Like a map of the US: Pacific on the left, then Mountain, Central, Eastern (each one hour later).
 const ZONES_WEST_TO_EAST = [...TIMEZONES].reverse();
 
+// The colours time-zone maps usually use: Pacific blue, Mountain coral, Central yellow, Eastern teal.
+const ZONE_COLOR: Record<string, string> = {
+  "America/Los_Angeles": "#0ea5cf",
+  "America/Denver": "#ff8272",
+  "America/Chicago": "#ecc35c",
+  "America/New_York": "#2ebfa9",
+};
+
 /** Current time in the four US zones the dispatchers work with (24-hour clock). */
 export function ZoneClocks() {
   const sec = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
@@ -44,15 +52,16 @@ export function ZoneClocks() {
           <div
             key={z.value}
             title={z.value}
-            className="flex min-w-[6.75rem] items-baseline justify-center gap-1.5 rounded-md border border-neutral-300 bg-neutral-50 px-2 py-1"
+            className="flex min-w-[6.75rem] items-baseline justify-center gap-1.5 rounded-md px-2 py-1 text-neutral-900"
+            style={{ backgroundColor: ZONE_COLOR[z.value] }}
           >
             {/* EST in winter, EDT in summer: the label follows the real zone name */}
-            <span className="text-[11px] font-semibold text-[#0b5394]">{c?.zone ?? z.label}</span>
-            <span className="text-sm font-semibold text-neutral-900 tabular-nums">
+            <span className="text-[11px] font-bold">{c?.zone ?? z.label}</span>
+            <span className="text-sm font-bold tabular-nums">
               {c?.time ?? "--:--"}
-              <span className="text-[11px] font-normal text-neutral-500">:{c?.seconds ?? "--"}</span>
+              <span className="text-[11px] font-medium opacity-75">:{c?.seconds ?? "--"}</span>
             </span>
-            <span className="text-[11px] text-neutral-500">{c?.day ?? ""}</span>
+            <span className="text-[11px] font-medium opacity-80">{c?.day ?? ""}</span>
           </div>
         );
       })}
