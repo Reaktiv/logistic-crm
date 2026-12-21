@@ -113,7 +113,7 @@ export const StatusCell = memo(function StatusCell({ driverId }: { driverId: str
           onChange={(e) => void updateDriver(driverId, { status: e.target.value as DriverStatus })}
         >
           {DRIVER_STATUSES.map((s) => (
-            <option key={s.value} value={s.value}>
+            <option key={s.value} value={s.value} className={`pill-${s.value}`}>
               {s.label}
             </option>
           ))}
@@ -137,8 +137,8 @@ export const PrebookCell = memo(function PrebookCell({ driverId }: { driverId: s
           onBlur={() => setFocus(null)}
           onChange={(e) => void updateDriver(driverId, { prebook: e.target.value === "yes" })}
         >
-          <option value="yes">Yes</option>
-          <option value="no">No</option>
+          <option value="yes" className="pill-yes">Yes</option>
+          <option value="no" className="pill-no">No</option>
         </select>
       </span>
     </td>

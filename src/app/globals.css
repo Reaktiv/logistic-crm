@@ -297,9 +297,10 @@
 .pill-wrap select:focus-visible {
   box-shadow: 0 0 0 2px #1a73e8;
 }
+/* the open list shows every choice in its own colour (falls back to plain where the OS draws the list) */
 .pill-wrap option {
-  background: #fff;
-  color: #000;
+  font: 700 13px Arial, Helvetica, sans-serif;
+  padding: 4px 8px;
 }
 .pill-ready { background: #ff0000; color: #ffffff; }
 .pill-sleep { background: #5a3286; color: #e6cff2; }
