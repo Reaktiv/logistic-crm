@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ChevronDown, Menu, Plus, X } from "lucide-react";
+import { Building2, ChevronDown, Headset, LayoutDashboard, LogOut, Menu, Package, Plus, Settings, SlidersHorizontal, Truck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,15 +21,15 @@ import { openLoadSheet, useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const NAV = [
-  { href: "/", label: "Update Board" },
-  { href: "/loads", label: "Loads" },
-  { href: "/dispatchers", label: "Dispatchers" },
+  { href: "/", label: "Update Board", icon: LayoutDashboard },
+  { href: "/loads", label: "Loads", icon: Package },
+  { href: "/dispatchers", label: "Dispatchers", icon: Headset },
 ];
 const SETTINGS_NAV = [
-  { href: "/settings/companies", label: "Companies" },
-  { href: "/settings/drivers", label: "Drivers" },
-  { href: "/settings/dispatchers", label: "Dispatchers" },
-  { href: "/settings/general", label: "General" },
+  { href: "/settings/companies", label: "Companies", icon: Building2 },
+  { href: "/settings/drivers", label: "Drivers", icon: Truck },
+  { href: "/settings/dispatchers", label: "Dispatchers", icon: Headset },
+  { href: "/settings/general", label: "General", icon: SlidersHorizontal },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -166,7 +166,7 @@ function SidebarFull({ mobile = false, onClose }: { mobile?: boolean; onClose?: 
   const pathname = usePathname();
   // Settings is a collapsible group: closed by default, already open when a settings page is shown.
   const [settingsOpen, setSettingsOpen] = useState(() => pathname.startsWith("/settings"));
-  const link = (href: string, label: string, nested = false) => {
+  const link = ({ href, label, icon: Icon }: (typeof NAV)[number], nested = false) => {
     const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
     return (
       <Link
@@ -174,12 +174,13 @@ function SidebarFull({ mobile = false, onClose }: { mobile?: boolean; onClose?: 
         href={href}
         onClick={onClose}
         className={cn(
-          "block rounded-md px-2.5 py-1.5 text-sm text-neutral-700 hover:bg-neutral-200/60",
+          "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-neutral-700 hover:bg-neutral-200/60",
           mobile && "py-2.5 text-base",
-          nested && "pl-3",
+          nested && "pl-2.5",
           active && "bg-neutral-200 font-medium text-neutral-950",
         )}
       >
+        <Icon className={cn("size-4 shrink-0", active ? "text-neutral-900" : "text-neutral-500")} />
         {label}
       </Link>
     );
@@ -211,7 +212,7 @@ function SidebarFull({ mobile = false, onClose }: { mobile?: boolean; onClose?: 
         </div>
       )}
       <nav className="flex-1 space-y-0.5 overflow-auto px-3">
-        {NAV.map((n) => link(n.href, n.label))}
+        {NAV.map((n) => link(n))}
         <button
           type="button"
           aria-expanded={settingsOpen}
@@ -223,7 +224,10 @@ function SidebarFull({ mobile = false, onClose }: { mobile?: boolean; onClose?: 
             !settingsOpen && pathname.startsWith("/settings") && "bg-neutral-200 font-medium text-neutral-950",
           )}
         >
-          Settings
+          <span className="flex items-center gap-2">
+            <Settings className="size-4 shrink-0 text-neutral-500" />
+            Settings
+          </span>
           <ChevronDown className={cn("size-4 text-neutral-500 transition-transform", settingsOpen && "rotate-180")} />
         </button>
         {settingsOpen && (
@@ -238,7 +242,7 @@ function SidebarFull({ mobile = false, onClose }: { mobile?: boolean; onClose?: 
                   aria-hidden
                   className="absolute top-0 left-0 h-[calc(50%+1px)] w-3 rounded-bl-[10px] border-b border-l border-neutral-300"
                 />
-                {link(n.href, n.label, true)}
+                {link(n, true)}
               </div>
             ))}
           </div>
@@ -259,9 +263,10 @@ function LogoutButton() {
     <>
       <button
         type="button"
-        className="text-sm text-neutral-600 underline-offset-2 hover:text-neutral-950 hover:underline"
+        className="flex items-center gap-2 text-sm text-neutral-600 hover:text-neutral-950"
         onClick={() => setOpen(true)}
       >
+        <LogOut className="size-4 shrink-0" />
         Logout
       </button>
       <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
