@@ -42,7 +42,7 @@ export function Board() {
         (!status || d.status === status) &&
         (!dispatcherId || d.dispatcher_id === dispatcherId) &&
         (queue
-          ? d.status === "ready_today" || ((d.status === "on_the_way" || d.status === "covered") && readyBy(d, queueLimit))
+          ? d.status === "ready" || d.status === "ready_today" || ((d.status === "on_the_way" || d.status === "covered") && readyBy(d, queueLimit))
           : limit === null || readyBy(d, limit)),
     );
 
@@ -148,14 +148,14 @@ export function Board() {
               <td colSpan={queue ? 3 : 2} style={{ textAlign: "left", paddingLeft: 8 }} data-testid="today">
                 Today: {formatLongDate(dateInTz(now, tz))}
               </td>
-              <td colSpan={2} data-testid="ready-count">{view.counts.ready_today}</td>
+              <td colSpan={2} data-testid="ready-count">{view.counts.ready + view.counts.ready_today}</td>
               <td>{view.companyCount}</td>
               <td />
               <td colSpan={2} title={`${money(view.gross)} of ${money(view.required)}`} data-testid="capacity">{capacity}</td>
-              <td colSpan={3} style={{ fontSize: 13 }}>
-                {DRIVER_STATUSES.filter((s) => s.value !== "ready_today")
-                  .map((s) => `${s.label}: ${view.counts[s.value]}`)
-                  .join("   ·   ")}
+              <td colSpan={3} style={{ fontSize: 11.5, whiteSpace: "normal", lineHeight: 1.15 }}>
+                {DRIVER_STATUSES.filter((s) => s.value !== "ready" && s.value !== "ready_today")
+                  .map((s) => `${s.label}: ${view.counts[s.value]}`.replace(/ /g, "\u00a0"))
+                  .join(" · ")}
               </td>
             </tr>
             <tr className="head">

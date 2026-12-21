@@ -15,11 +15,13 @@ export type DriverStatus = Database["public"]["Enums"]["driver_status"];
 export type LoadStatus = Database["public"]["Enums"]["load_status"];
 
 export const DRIVER_STATUSES: { value: DriverStatus; label: string }[] = [
+  { value: "ready", label: "Ready" },
+  { value: "sleep", label: "Sleep" },
   { value: "ready_today", label: "Ready Today" },
   { value: "on_the_way", label: "On the way" },
   { value: "covered", label: "Covered" },
-  { value: "home", label: "Home" },
   { value: "not_ready", label: "Not Ready" },
+  { value: "home", label: "Home" },
 ];
 
 export const LOAD_STATUSES: { value: LoadStatus; label: string }[] = [

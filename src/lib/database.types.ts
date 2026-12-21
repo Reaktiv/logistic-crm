@@ -368,7 +368,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "driver_status": "ready_today"|"on_the_way"|"covered"|"home"|"not_ready","load_status": "booked"|"in_transit"|"delivered"|"cancelled"|"tonu"
+            "driver_status": "ready"|"sleep"|"ready_today"|"on_the_way"|"covered"|"home"|"not_ready","load_status": "booked"|"in_transit"|"delivered"|"cancelled"|"tonu"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -488,7 +488,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "driver_status": ["ready_today", "on_the_way", "covered", "home", "not_ready"],"load_status": ["booked", "in_transit", "delivered", "cancelled", "tonu"]
+            "driver_status": ["ready", "sleep", "ready_today", "on_the_way", "covered", "home", "not_ready"],"load_status": ["booked", "in_transit", "delivered", "cancelled", "tonu"]
           }
         }
 } as const

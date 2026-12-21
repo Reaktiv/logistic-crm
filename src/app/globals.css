@@ -301,6 +301,8 @@
   background: #fff;
   color: #000;
 }
+.pill-ready { background: #ff0000; color: #ffffff; }
+.pill-sleep { background: #5a3286; color: #e6cff2; }
 .pill-on_the_way { background: #0a53a8; color: #bfe1f6; }
 .pill-covered { background: #11734b; color: #d4edbc; }
 .pill-home { background: #bfe1f6; color: #0a53a8; }
