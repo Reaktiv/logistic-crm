@@ -81,12 +81,17 @@ export function DriversSettings() {
     () =>
       Object.values(drivers)
         .filter((d) => !companyId || d.company_id === companyId)
-        // newest drivers first (by the date they joined), same day: last added first
+        // grouped by company (in the companies' own order); inside a company the newest drivers
+        // come first (by the date they joined), same day: last added first
         .sort(
           (a, b) =>
-            b.joined_on.localeCompare(a.joined_on) || b.created_at.localeCompare(a.created_at) || a.name.localeCompare(b.name),
+            (companies[a.company_id]?.sort_order ?? 0) - (companies[b.company_id]?.sort_order ?? 0) ||
+            (companies[a.company_id]?.name ?? "").localeCompare(companies[b.company_id]?.name ?? "") ||
+            b.joined_on.localeCompare(a.joined_on) ||
+            b.created_at.localeCompare(a.created_at) ||
+            a.name.localeCompare(b.name),
         ),
-    [drivers, companyId],
+    [drivers, companies, companyId],
   );
 
   return (
