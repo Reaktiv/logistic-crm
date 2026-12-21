@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownToLine, ArrowUpFromLine, ChevronsUpDown, Truck } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, ChevronsUpDown, Trash2, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -9,7 +9,7 @@ import { DateTimeInput } from "@/components/date-time-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NativeSelect } from "@/components/native-select";
 import { applyDbChange } from "@/lib/data";
 import { money, toLocalInput, zonedToMs } from "@/lib/format";
@@ -109,6 +109,8 @@ function LoadForm({ loadId }: { loadId: string | null }) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // Live typing on a shared (existing) row: other screens see in-progress values.
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -176,6 +178,22 @@ function LoadForm({ loadId }: { loadId: string | null }) {
       : (key === "miles" || key === "rate") && f[key] && errors[key]
         ? errors[key]
         : undefined;
+
+  async function onDelete() {
+    if (!loadId || !load) return;
+    setDeleting(true);
+    const { error } = await getSupabase().from("loads").delete().eq("id", loadId);
+    setDeleting(false);
+    if (error) {
+      toast.error(`Not deleted: ${error.message}`);
+      return;
+    }
+    // remove it here right away; every other screen gets the delete from the database broadcast
+    applyDbChange({ table: "loads", operation: "DELETE", record: null, old_record: load as unknown as Record<string, unknown> });
+    toast.success(`Load ${load.load_id} deleted`);
+    setConfirmDelete(false);
+    closeLoadSheet();
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -404,6 +422,17 @@ function LoadForm({ loadId }: { loadId: string | null }) {
 
       <div className="sticky bottom-0 rounded-b-xl border-t bg-white">
         <div className="mx-auto flex w-full max-w-5xl justify-end gap-2 p-4">
+          {loadId && (
+            <Button
+              type="button"
+              variant="outline"
+              className="mr-auto border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
+              disabled={saving}
+              onClick={() => setConfirmDelete(true)}
+            >
+              <Trash2 className="size-4" /> Delete
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={closeLoadSheet}>
             Cancel
           </Button>
@@ -412,6 +441,27 @@ function LoadForm({ loadId }: { loadId: string | null }) {
           </Button>
         </div>
       </div>
+
+      {/* deleting asks once more: it cannot be undone from the app */}
+      <Dialog open={confirmDelete} onOpenChange={(o) => !deleting && setConfirmDelete(o)}>
+        <DialogContent className="sm:max-w-sm" showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>Delete load {load?.load_id}?</DialogTitle>
+            <DialogDescription>
+              The load disappears from every screen and from all totals. This cannot be undone. If the load was only
+              cancelled, rejected or removed, change its status instead.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={deleting} onClick={() => setConfirmDelete(false)}>
+              Keep load
+            </Button>
+            <Button type="button" variant="destructive" disabled={deleting} data-testid="confirm-delete-load" onClick={() => void onDelete()}>
+              {deleting ? "Deleting…" : "Delete load"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </form>
   );
 }
