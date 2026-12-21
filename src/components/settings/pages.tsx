@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/native-select";
+import { COMPANY_COLORS, CompanyTag, CompanyTagById } from "@/components/company-tag";
 import { CrudTable, type FieldDef } from "@/components/settings/crud";
 import { money } from "@/lib/format";
 import { byOrder, useApp } from "@/lib/store";
@@ -24,7 +25,26 @@ export function CompaniesSettings() {
       singular="company"
       rows={rows}
       reorder
-      fields={[{ key: "name", label: "Name", type: "text", required: true }, active]}
+      fields={[
+        {
+          key: "name",
+          label: "Name",
+          type: "text",
+          required: true,
+          render: (row) => <CompanyTag name={String(row.name)} color={row.color as string | null} />,
+        },
+        {
+          key: "color",
+          label: "Color",
+          type: "color",
+          nullable: true,
+          // a new company starts with the first colour nobody uses yet
+          defaultValue: COMPANY_COLORS.find((c) => !rows.some((r) => r.color === c)) ?? COMPANY_COLORS[0],
+          options: [...COMPANY_COLORS.map((c) => ({ value: c, label: c })), { value: "", label: "No color" }],
+          hideInTable: true,
+        },
+        active,
+      ]}
     />
   );
 }
@@ -88,7 +108,7 @@ export function DriversSettings() {
       }
       fields={[
         { key: "name", label: "Name", type: "text", required: true },
-        { key: "company_id", label: "Company", type: "select", required: true, defaultValue: companyId, options: companyList.map((c) => ({ value: c.id, label: c.name })) },
+        { key: "company_id", label: "Company", type: "select", required: true, defaultValue: companyId, render: (row) => <CompanyTagById id={row.company_id as string} />, options: companyList.map((c) => ({ value: c.id, label: c.name })) },
         {
           key: "dispatcher_id",
           label: "Assigned dispatcher",

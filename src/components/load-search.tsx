@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
+import { CompanyTagById } from "@/components/company-tag";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ensureWeekLoaded } from "@/lib/data";
@@ -76,7 +77,6 @@ export function LoadSearch({ compact = false }: { compact?: boolean }) {
 
 function SearchBody({ onDone }: { onDone: () => void }) {
   const drivers = useApp((s) => s.drivers);
-  const companies = useApp((s) => s.companies);
   const [text, setText] = useState("");
   // results remembered together with the query they belong to
   const [result, setResult] = useState<{ q: string; hits: Hit[]; error?: string } | null>(null);
@@ -164,7 +164,7 @@ function SearchBody({ onDone }: { onDone: () => void }) {
               </span>
             </div>
             <div className="truncate text-xs text-neutral-600">
-              {drivers[h.driver_id]?.name ?? "—"} · {companies[h.company_id]?.name ?? "—"} · {h.pickup_location} → {h.dropoff_location} ·{" "}
+              {drivers[h.driver_id]?.name ?? "—"} · <CompanyTagById id={h.company_id} /> · {h.pickup_location} → {h.dropoff_location} ·{" "}
               {formatShortInTz(h.pickup_at, h.pickup_tz)}
             </div>
           </button>

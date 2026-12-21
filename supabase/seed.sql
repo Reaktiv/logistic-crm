@@ -160,3 +160,15 @@ alter table public.drivers disable trigger drivers_before_update;
 update public.drivers set status_updated_at = now() - interval '19 hours'
 where name in ('Umid', 'Serdar team', 'Trev');
 alter table public.drivers enable trigger drivers_before_update;
+
+-- Company colours (lists only; the Update Board does not use them).
+with palette as (
+  select array['#2563eb', '#16a34a', '#dc2626', '#d97706', '#7c3aed',
+               '#0891b2', '#db2777', '#65a30d', '#ea580c', '#475569'] as colors
+), ranked as (
+  select id, row_number() over (order by sort_order, name) as rn from public.companies
+)
+update public.companies c
+set color = p.colors[((r.rn - 1) % array_length(p.colors, 1)) + 1]
+from ranked r, palette p
+where c.id = r.id and c.color is null;

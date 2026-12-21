@@ -16,7 +16,7 @@ type Row = { id: string } & Record<string, unknown>;
 export type FieldDef = {
   key: string;
   label: string;
-  type: "text" | "number" | "integer" | "checkbox" | "select";
+  type: "text" | "number" | "integer" | "checkbox" | "select" | "color";
   required?: boolean;
   /** empty input is stored as NULL */
   nullable?: boolean;
@@ -25,6 +25,8 @@ export type FieldDef = {
   /** how the value is shown in the table (defaults to the raw value) */
   render?: (row: Row) => React.ReactNode;
   align?: "right";
+  /** edited in the form but has no table column of its own */
+  hideInTable?: boolean;
 };
 
 type TableName = "companies" | "dispatchers" | "drivers";
@@ -91,6 +93,7 @@ export function CrudTable({
     toast.success("Order saved");
   }
 
+  const columns = fields.filter((f) => !f.hideInTable);
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [deleting, setDeleting] = useState<Row | null>(null);
 
@@ -134,7 +137,7 @@ export function CrudTable({
         <thead>
           <tr>
             <th className="w-0">#</th>
-            {fields.map((f) => (
+            {columns.map((f) => (
               <th key={f.key} className={f.align === "right" ? "num" : undefined}>
                 {f.label}
               </th>
@@ -174,7 +177,7 @@ export function CrudTable({
                   {index + 1}
                 </span>
               </td>
-              {fields.map((f) => (
+              {columns.map((f) => (
                 <td key={f.key} className={f.align === "right" ? "num" : undefined}>
                   {f.render
                     ? f.render(row)
@@ -201,7 +204,7 @@ export function CrudTable({
           ))}
           {rows.length === 0 && (
             <tr>
-              <td colSpan={fields.length + 2} className="py-6! text-center! text-neutral-500">
+              <td colSpan={columns.length + 2} className="py-6! text-center! text-neutral-500">
                 Nothing here yet.
               </td>
             </tr>
@@ -365,6 +368,37 @@ function RowForm({
               />
               {f.label}
             </label>
+          );
+        }
+        if (f.type === "color") {
+          return (
+            <div key={f.key} className="space-y-1">
+              <Label className="text-xs text-neutral-600">{f.label}</Label>
+              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={f.label}>
+                {f.options?.map((o) => {
+                  const selected = values[f.key] === o.value;
+                  return (
+                    <button
+                      key={o.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={o.label}
+                      title={o.label}
+                      onClick={() => setValues((v) => ({ ...v, [f.key]: o.value }))}
+                      className={cn(
+                        "grid size-7 place-items-center rounded-full border border-black/10 text-xs font-bold text-white outline-offset-2",
+                        selected && "outline-2 outline-neutral-900",
+                        !o.value && "bg-white text-neutral-400",
+                      )}
+                      style={o.value ? { backgroundColor: o.value } : undefined}
+                    >
+                      {selected ? "✓" : !o.value ? "–" : ""}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           );
         }
         return (

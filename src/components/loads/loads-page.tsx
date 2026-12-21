@@ -1,5 +1,6 @@
 "use client";
 
+import { CompanyTagById } from "@/components/company-tag";
 import { Fragment, memo, useMemo, useState } from "react";
 import { NativeSelect } from "@/components/native-select";
 import { ensureWeekLoaded } from "@/lib/data";
@@ -181,7 +182,6 @@ function LiveCell({
 const LoadRow = memo(function LoadRow({ id }: { id: string }) {
   const l = useApp((s) => s.loads[id]);
   const driver = useApp((s) => s.drivers[l?.driver_id ?? ""]?.name ?? "");
-  const company = useApp((s) => s.companies[l?.company_id ?? ""]?.name ?? "");
   const dispatcher = useApp((s) => s.dispatchers[l?.dispatcher_id ?? ""]?.name ?? "");
   if (!l) return null;
   const muted = l.status === "cancelled" || l.status === "tonu";
@@ -201,7 +201,7 @@ const LoadRow = memo(function LoadRow({ id }: { id: string }) {
       </LiveCell>
       <td className="num">{money(l.rpm)}</td>
       <td>{dispatcher}</td>
-      <td>{company}</td>
+      <td><CompanyTagById id={l.company_id} /></td>
       <td>
         <span className={cn("rounded px-1.5 py-0.5 text-xs font-medium", STATUS_STYLE[l.status])}>{STATUS_LABEL[l.status]}</span>
       </td>
