@@ -7,7 +7,9 @@ import { CurrentCell, HomeCell, PrebookCell, ReadyCell, StatusCell, TextCell, Up
 import { ZoneClocks } from "@/components/board/zone-clocks";
 import { dateInTz, formatLongDate, money } from "@/lib/format";
 import { byOrder, sortedStatuses, useApp } from "@/lib/store";
-import type { Driver } from "@/lib/types";
+import { statusPillStyle, type Driver } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { companyTint } from "@/components/company-tag";
 
 const STALE_MS = 12 * 60 * 60 * 1000;
 const QUEUE_DEFAULT_HOURS = 24;
@@ -111,29 +113,62 @@ export function Board() {
   return (
     <div className="p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
-        <NativeSelect aria-label="Company filter" className="w-40 max-md:w-auto max-md:min-w-[8.5rem] max-md:flex-1" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
-          <option value="">All companies</option>
+        {/* every filter has its own light colour; a filter that is switched on turns stronger */}
+        <NativeSelect
+          aria-label="Company filter"
+          className={cn(
+            "color-select w-40 border-indigo-200 bg-indigo-50 text-indigo-950 max-md:w-auto max-md:min-w-[8.5rem] max-md:flex-1",
+            companyId && "font-semibold",
+          )}
+          style={companyTint(companies[companyId]?.color)}
+          value={companyId}
+          onChange={(e) => setCompanyId(e.target.value)}
+        >
+          <option value="" className="border-neutral-300 bg-white font-normal text-neutral-900">All companies</option>
           {Object.values(companies).filter((c) => c.is_active).sort(byOrder).map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
+            <option key={c.id} value={c.id} className="border-neutral-300 bg-white text-neutral-900" style={companyTint(c.color)}>
+              {c.name}
+            </option>
           ))}
         </NativeSelect>
-        <NativeSelect aria-label="Status filter" className="w-36" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All statuses</option>
+        <NativeSelect
+          aria-label="Status filter"
+          className={cn("color-select w-36 border-emerald-200 bg-emerald-50 text-emerald-950", status && "border-transparent font-semibold")}
+          style={status ? statusPillStyle(statusList.find((s) => s.key === status)?.color) : undefined}
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+        >
+          <option value="" className="border-neutral-300 bg-white font-normal text-neutral-900">All statuses</option>
           {statusList.map((s) => (
-            <option key={s.key} value={s.key}>{s.name}</option>
+            <option key={s.key} value={s.key} className="border-transparent" style={statusPillStyle(s.color)}>
+              {s.name}
+            </option>
           ))}
         </NativeSelect>
-        <NativeSelect aria-label="Dispatcher filter" className="w-40 max-md:w-auto max-md:min-w-[8.5rem] max-md:flex-1" value={dispatcherId} onChange={(e) => setDispatcherId(e.target.value)}>
-          <option value="">All dispatchers</option>
+        <NativeSelect
+          aria-label="Dispatcher filter"
+          className={cn(
+            "w-40 border-amber-200 bg-amber-50 text-amber-950 max-md:w-auto max-md:min-w-[8.5rem] max-md:flex-1",
+            dispatcherId && "border-amber-400 bg-amber-200 font-semibold",
+          )}
+          value={dispatcherId}
+          onChange={(e) => setDispatcherId(e.target.value)}
+        >
+          <option value="" className="bg-white font-normal text-neutral-900">All dispatchers</option>
           {Object.values(dispatchers).filter((d) => d.is_active).sort(byOrder).map((d) => (
-            <option key={d.id} value={d.id}>{d.name}</option>
+            <option key={d.id} value={d.id} className="bg-white font-normal text-neutral-900">{d.name}</option>
           ))}
         </NativeSelect>
-        <label className="flex items-center gap-1.5 text-neutral-700">
+        <label
+          className={cn(
+            "flex h-8 items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 pr-2.5 pl-2.5 text-sky-950",
+            withinHours && "border-sky-400 bg-sky-200 font-semibold",
+          )}
+        >
           Ready within
           <Input
             aria-label="Ready within hours"
-            className="h-8 w-16"
+            className="h-6 w-12 bg-white px-1.5 text-center"
             inputMode="numeric"
             placeholder="N"
             value={withinHours}
@@ -141,8 +176,13 @@ export function Board() {
           />
           hours
         </label>
-        <label className="flex cursor-pointer items-center gap-1.5 text-neutral-700 md:ml-2">
-          <input type="checkbox" className="size-4" checked={queue} onChange={(e) => setQueue(e.target.checked)} />
+        <label
+          className={cn(
+            "flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-rose-950",
+            queue && "border-rose-400 bg-rose-200 font-semibold",
+          )}
+        >
+          <input type="checkbox" className="size-4 accent-rose-600" checked={queue} onChange={(e) => setQueue(e.target.checked)} />
           Ready queue
         </label>
         <ZoneClocks />
