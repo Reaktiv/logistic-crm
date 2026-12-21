@@ -1,7 +1,7 @@
 -- DB business-logic tests (pgTAP). Run with: npm run test:db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(38);
 
 -- Fixtures ------------------------------------------------------------------
 update public.settings set business_tz = 'America/New_York', default_commission_pct = 1.5;
@@ -139,6 +139,18 @@ select is(
    where w.dispatcher_id = '00000000-0000-0000-0000-0000000000d1'),
   (11600.00 - (select sum(rate) from public.loads where load_id in ('COMM-1', 'COMM-2')))::numeric,
   'and leave the dispatcher totals');
+
+-- A driver still hauling one load gets the next one booked: Covered, not On the way
+update public.drivers set status = 'on_the_way' where id = '00000000-0000-0000-0000-0000000000a2';
+insert into public.loads (load_id, driver_id, pickup_at, pickup_tz, pickup_location, dropoff_at, dropoff_tz, dropoff_location, miles, rate, status)
+values ('HAUL-1', '00000000-0000-0000-0000-0000000000a2', now() - interval '2 hours', 'America/New_York', 'A, TX',
+        now() + interval '4 hours', 'America/New_York', 'B, TX', 100, 500, 'in_transit');
+update public.drivers set status = 'on_the_way' where id = '00000000-0000-0000-0000-0000000000a2';
+insert into public.loads (load_id, driver_id, pickup_at, pickup_tz, pickup_location, dropoff_at, dropoff_tz, dropoff_location, miles, rate)
+values ('NEXT-1', '00000000-0000-0000-0000-0000000000a2', now() + interval '8 hours', 'America/New_York', 'B, TX',
+        now() + interval '20 hours', 'America/New_York', 'C, TX', 300, 900);
+select is((select status from public.drivers where id = '00000000-0000-0000-0000-0000000000a2'), 'covered',
+  'booking the next load covers a driver who is still on the way');
 
 -- 6. Editable driver statuses (Settings -> Statuses) ---------------------------------
 insert into public.driver_statuses (name, color) values ('In the Shop!', '#ea580c');

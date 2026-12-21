@@ -93,6 +93,9 @@ function initialState(load: Load | undefined): FormState {
   };
 }
 
+/** Trips longer than this get a "check the dates" warning in the form. */
+const LONG_TRIP_DAYS = 14;
+
 const isNumber = (v: string) => /^\d+(\.\d+)?$/.test(v.trim());
 
 function LoadForm({ loadId }: { loadId: string | null }) {
@@ -168,6 +171,12 @@ function LoadForm({ loadId }: { loadId: string | null }) {
   else if (f.pickup_local && zonedToMs(f.dropoff_local, f.dropoff_tz) <= zonedToMs(f.pickup_local, f.pickup_tz))
     errors.dropoff_local = "Drop-off must be after pickup";
   if (!f.dropoff_location.trim()) errors.dropoff_location = "Drop-off location is required";
+  // Not an error, just a nudge: a trip this long is almost always a wrong date (usually the year).
+  const tripDays =
+    f.pickup_local && f.dropoff_local
+      ? (zonedToMs(f.dropoff_local, f.dropoff_tz) - zonedToMs(f.pickup_local, f.pickup_tz)) / 86_400_000
+      : 0;
+  const longTrip = tripDays > LONG_TRIP_DAYS ? `Drop-off is ${Math.round(tripDays)} days after pickup — check the dates and the year.` : null;
   if (!isNumber(f.miles) || miles <= 0) errors.miles = "Numbers only, greater than 0";
   if (!isNumber(f.rate) || rate <= 0) errors.rate = "Numbers only, e.g. 2528.75";
   const valid = Object.keys(errors).length === 0;
@@ -360,6 +369,11 @@ function LoadForm({ loadId }: { loadId: string | null }) {
         <div className="grid grid-cols-[1fr_5.5rem] gap-3 sm:col-span-2">
           <Field label="Date & time" htmlFor="dropoff_local" error={show("dropoff_local")}>
             <DateTimeInput id="dropoff_local" value={f.dropoff_local} invalid={Boolean(show("dropoff_local"))} onChange={(v) => set("dropoff_local", v)} />
+            {longTrip && !show("dropoff_local") && (
+              <p className="text-xs font-medium text-amber-700" data-testid="long-trip-warning">
+                {longTrip}
+              </p>
+            )}
           </Field>
           <Field label="Timezone" htmlFor="dropoff_tz">
             <NativeSelect id="dropoff_tz" value={f.dropoff_tz} onChange={(e) => set("dropoff_tz", e.target.value)}>
