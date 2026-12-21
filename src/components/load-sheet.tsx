@@ -9,7 +9,7 @@ import { DateTimeInput } from "@/components/date-time-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NativeSelect } from "@/components/native-select";
 import { applyDbChange } from "@/lib/data";
 import { money, toLocalInput, zonedToMs } from "@/lib/format";
@@ -19,22 +19,22 @@ import { getSupabase } from "@/lib/supabase/client";
 import { LOAD_STATUSES, TIMEZONES, type Load, type LoadStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** Side sheet used for both "+ Add load" and editing a load from the Loads page. */
+/** Centred dialog used for both "+ Add load" and editing a load from the Loads page. */
 export function LoadSheet() {
   const { open, loadId, session } = useApp((s) => s.loadSheet);
 
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && closeLoadSheet()}>
-      <SheetContent side="bottom" className="mx-auto max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-5xl gap-0 overflow-y-auto rounded-xl border data-[side=bottom]:bottom-4">
-        <SheetHeader className="mx-auto w-full max-w-5xl">
-          <SheetTitle>{loadId ? "Edit load" : "Add load"}</SheetTitle>
-          <SheetDescription>
+    <Dialog open={open} onOpenChange={(o) => !o && closeLoadSheet()}>
+      <DialogContent className="flex max-h-[calc(100vh-4rem)] max-w-[calc(100%-4rem)] flex-col gap-0 overflow-y-auto p-0 sm:max-w-5xl">
+        <DialogHeader className="p-4">
+          <DialogTitle>{loadId ? "Edit load" : "Add load"}</DialogTitle>
+          <DialogDescription>
             {loadId ? "Changes appear on every open screen." : "Book a load exactly as it shows on Relay."}
-          </SheetDescription>
-        </SheetHeader>
+          </DialogDescription>
+        </DialogHeader>
         {open && <LoadForm key={`${loadId ?? "new"}-${session}`} loadId={loadId} />}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -357,7 +357,7 @@ function LoadForm({ loadId }: { loadId: string | null }) {
         )}
       </div>
 
-      <div className="sticky bottom-0 border-t bg-white">
+      <div className="sticky bottom-0 rounded-b-xl border-t bg-white">
         <div className="mx-auto flex w-full max-w-5xl justify-end gap-2 p-4">
           <Button type="button" variant="outline" onClick={closeLoadSheet}>
             Cancel
