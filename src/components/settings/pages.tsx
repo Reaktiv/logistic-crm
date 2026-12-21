@@ -23,7 +23,8 @@ export function CompaniesSettings() {
       title="Companies"
       singular="company"
       rows={rows}
-      fields={[{ key: "name", label: "Name", type: "text", required: true }, sortOrder, active]}
+      reorder
+      fields={[{ key: "name", label: "Name", type: "text", required: true }, active]}
     />
   );
 }
@@ -38,11 +39,11 @@ export function DispatchersSettings() {
       title="Dispatchers"
       singular="dispatcher"
       rows={rows}
+      reorder
       fields={[
         { key: "name", label: "Name", type: "text", required: true },
         { key: "commission_pct", label: "Commission %", type: "number", required: true, defaultValue: String(defaultPct), align: "right" },
         { key: "telegram_id", label: "Telegram ID", type: "integer", nullable: true },
-        sortOrder,
         active,
       ]}
     />

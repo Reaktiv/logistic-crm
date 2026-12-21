@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { GripVertical } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/native-select";
 import { applyDbChange } from "@/lib/data";
 import { getSupabase } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
 
 type Row = { id: string } & Record<string, unknown>;
 
@@ -37,6 +39,7 @@ export function CrudTable({
   fields,
   rows,
   toolbar,
+  reorder = false,
 }: {
   table: TableName;
   title: string;
@@ -44,7 +47,52 @@ export function CrudTable({
   fields: FieldDef[];
   rows: Row[];
   toolbar?: React.ReactNode;
+  /** rows are ordered by dragging them (then Save order) instead of typing a sort number */
+  reorder?: boolean;
 }) {
+  // Drag-to-reorder: `draft` is the not-yet-saved order (row ids); null = nothing moved.
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const savedIds = rows.map((r) => r.id);
+  const shown = draft
+    ? [
+        ...draft.map((id) => rows.find((r) => r.id === id)).filter((r): r is Row => Boolean(r)),
+        ...rows.filter((r) => !draft.includes(r.id)), // added on another screen meanwhile
+      ]
+    : rows;
+  const dirty = draft !== null && shown.some((r, i) => r.id !== savedIds[i]);
+
+  function moveOver(targetId: string) {
+    if (!dragId || dragId === targetId) return;
+    const ids = shown.map((r) => r.id);
+    const from = ids.indexOf(dragId);
+    const to = ids.indexOf(targetId);
+    if (from < 0 || to < 0) return;
+    ids.splice(to, 0, ids.splice(from, 1)[0]);
+    setDraft(ids);
+  }
+
+  async function saveOrder() {
+    setSavingOrder(true);
+    const sb = getSupabase();
+    const changed = shown.map((r, i) => ({ row: r, sort_order: i + 1 })).filter((c) => c.row.sort_order !== c.sort_order);
+    const results = await Promise.all(
+      changed.map((c) => sb.from(table).update({ sort_order: c.sort_order } as never).eq("id", c.row.id).select().single()),
+    );
+    setSavingOrder(false);
+    const failed = results.find((r) => r.error);
+    for (const r of results) {
+      if (r.data) applyDbChange({ table, operation: "UPDATE", record: r.data as Row, old_record: null });
+    }
+    if (failed?.error) {
+      toast.error(`Order not saved: ${failed.error.message}`);
+      return;
+    }
+    setDraft(null);
+    toast.success("Order saved");
+  }
+
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [deleting, setDeleting] = useState<Row | null>(null);
 
@@ -68,6 +116,18 @@ export function CrudTable({
       <div className="mb-2 flex items-center gap-2">
         <h1 className="text-base font-semibold">{title}</h1>
         {toolbar}
+        {reorder && !dirty && <span className="ml-2 text-xs text-neutral-500">Drag a row up or down to change the order.</span>}
+        {dirty && (
+          <>
+            <span className="ml-2 text-xs font-medium text-amber-700">Order changed — not saved yet</span>
+            <Button size="sm" disabled={savingOrder} onClick={() => void saveOrder()}>
+              {savingOrder ? "Saving…" : "Save order"}
+            </Button>
+            <Button size="sm" variant="outline" disabled={savingOrder} onClick={() => setDraft(null)}>
+              Cancel
+            </Button>
+          </>
+        )}
         <Button size="sm" className="ml-auto" onClick={() => setEditing("new")}>
           Add {singular}
         </Button>
@@ -75,6 +135,7 @@ export function CrudTable({
       <table className="grid-table" data-testid={`settings-${table}`}>
         <thead>
           <tr>
+            {reorder && <th className="w-0" />}
             {fields.map((f) => (
               <th key={f.key} className={f.align === "right" ? "num" : undefined}>
                 {f.label}
@@ -84,8 +145,31 @@ export function CrudTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.id} data-row={String(row.name)} className={row.is_active === false ? "muted" : undefined}>
+          {shown.map((row) => (
+            <tr
+              key={row.id}
+              data-row={String(row.name)}
+              className={cn(row.is_active === false && "muted", reorder && "cursor-grab", dragId === row.id && "opacity-40")}
+              draggable={reorder || undefined}
+              onDragStart={(e) => {
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", row.id);
+                setDragId(row.id);
+              }}
+              onDragOver={(e) => {
+                if (!dragId) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                moveOver(row.id);
+              }}
+              onDrop={(e) => e.preventDefault()}
+              onDragEnd={() => setDragId(null)}
+            >
+              {reorder && (
+                <td className="text-neutral-400" title="Drag to reorder">
+                  <GripVertical className="size-4" />
+                </td>
+              )}
               {fields.map((f) => (
                 <td key={f.key} className={f.align === "right" ? "num" : undefined}>
                   {f.render
@@ -113,7 +197,7 @@ export function CrudTable({
           ))}
           {rows.length === 0 && (
             <tr>
-              <td colSpan={fields.length + 1} className="py-6! text-center! text-neutral-500">
+              <td colSpan={fields.length + (reorder ? 2 : 1)} className="py-6! text-center! text-neutral-500">
                 Nothing here yet.
               </td>
             </tr>
@@ -131,6 +215,7 @@ export function CrudTable({
               singular={singular}
               fields={fields}
               row={editing === "new" ? null : editing}
+              nextSortOrder={reorder ? Math.max(0, ...rows.map((r) => Number(r.sort_order) || 0)) + 1 : undefined}
               onDone={() => setEditing(null)}
             />
           )}
@@ -165,12 +250,14 @@ function RowForm({
   singular,
   fields,
   row,
+  nextSortOrder,
   onDone,
 }: {
   table: TableName;
   singular: string;
   fields: FieldDef[];
   row: Row | null;
+  nextSortOrder?: number;
   onDone: () => void;
 }) {
   const [values, setValues] = useState<Record<string, string | boolean>>(() =>
@@ -208,6 +295,8 @@ function RowForm({
         payload[f.key] = text;
       }
     }
+    // lists ordered by dragging: a new row goes to the end
+    if (!row && nextSortOrder !== undefined) payload.sort_order = nextSortOrder;
     setSaving(true);
     setError(null);
     const sb = getSupabase();
