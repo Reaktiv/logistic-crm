@@ -1,0 +1,58 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { TIMEZONES } from "@/lib/types";
+
+// One shared 1-second tick for all clocks.
+function subscribe(cb: () => void) {
+  const t = setInterval(cb, 1000);
+  return () => clearInterval(t);
+}
+const snapshot = () => Math.floor(Date.now() / 1000);
+const serverSnapshot = () => 0; // rendered empty on the server, filled in the browser
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function clock(sec: number, tz: string) {
+  let f = formatters.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+      weekday: "short",
+      timeZoneName: "short",
+    });
+    formatters.set(tz, f);
+  }
+  const p = Object.fromEntries(f.formatToParts(new Date(sec * 1000)).map((x) => [x.type, x.value]));
+  return { day: p.weekday, time: `${p.hour}:${p.minute}`, seconds: p.second, zone: p.timeZoneName };
+}
+
+/** Current time in the four US zones the dispatchers work with (24-hour clock). */
+export function ZoneClocks() {
+  const sec = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
+  return (
+    <div className="mx-auto flex items-stretch gap-1.5" data-testid="zone-clocks" aria-label="Current time in US time zones">
+      {TIMEZONES.map((z) => {
+        const c = sec ? clock(sec, z.value) : null;
+        return (
+          <div
+            key={z.value}
+            title={z.value}
+            className="flex min-w-[6.75rem] items-baseline justify-center gap-1.5 rounded-md border border-neutral-300 bg-neutral-50 px-2 py-1"
+          >
+            {/* EST in winter, EDT in summer: the label follows the real zone name */}
+            <span className="text-[11px] font-semibold text-[#0b5394]">{c?.zone ?? z.label}</span>
+            <span className="text-sm font-semibold text-neutral-900 tabular-nums">
+              {c?.time ?? "--:--"}
+              <span className="text-[11px] font-normal text-neutral-500">:{c?.seconds ?? "--"}</span>
+            </span>
+            <span className="text-[11px] text-neutral-500">{c?.day ?? ""}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

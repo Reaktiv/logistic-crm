@@ -4,6 +4,7 @@ import { Fragment, memo, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/native-select";
 import { CurrentCell, HomeCell, PrebookCell, ReadyCell, StatusCell, TextCell, UpdatedCell } from "@/components/board/cells";
+import { ZoneClocks } from "@/components/board/zone-clocks";
 import { dateInTz, formatLongDate, money } from "@/lib/format";
 import { byOrder, useApp } from "@/lib/store";
 import { DRIVER_STATUSES, type Driver, type DriverStatus } from "@/lib/types";
@@ -138,7 +139,8 @@ export function Board() {
           <input type="checkbox" className="size-4" checked={queue} onChange={(e) => setQueue(e.target.checked)} />
           Ready queue
         </label>
-        <span className="ml-auto text-xs text-neutral-500">{view.total} drivers</span>
+        <ZoneClocks />
+        <span className="text-xs text-neutral-500">{view.total} drivers</span>
       </div>
 
       <div className="overflow-x-auto">
