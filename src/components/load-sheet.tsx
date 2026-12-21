@@ -24,7 +24,7 @@ export function LoadSheet() {
 
   return (
     <Sheet open={open} onOpenChange={(o) => !o && closeLoadSheet()}>
-      <SheetContent side="bottom" className="max-h-[92vh] gap-0 overflow-y-auto rounded-t-xl">
+      <SheetContent side="bottom" className="mx-auto max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-5xl gap-0 overflow-y-auto rounded-xl border data-[side=bottom]:bottom-4">
         <SheetHeader className="mx-auto w-full max-w-5xl">
           <SheetTitle>{loadId ? "Edit load" : "Add load"}</SheetTitle>
           <SheetDescription>

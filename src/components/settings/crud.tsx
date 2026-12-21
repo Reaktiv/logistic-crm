@@ -122,7 +122,7 @@ export function CrudTable({
       </table>
 
       <Sheet open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
-        <SheetContent side="bottom" className="max-h-[92vh] overflow-y-auto rounded-t-xl p-4">
+        <SheetContent side="bottom" className="mx-auto max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border p-4 data-[side=bottom]:bottom-4">
           <div className="mx-auto w-full max-w-md">
           {editing !== null && (
             <RowForm
