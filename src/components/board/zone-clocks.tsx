@@ -30,12 +30,15 @@ function clock(sec: number, tz: string) {
   return { day: p.weekday, time: `${p.hour}:${p.minute}`, seconds: p.second, zone: p.timeZoneName };
 }
 
+// Like a map of the US: Pacific on the left, then Mountain, Central, Eastern (each one hour later).
+const ZONES_WEST_TO_EAST = [...TIMEZONES].reverse();
+
 /** Current time in the four US zones the dispatchers work with (24-hour clock). */
 export function ZoneClocks() {
   const sec = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   return (
     <div className="mx-auto flex items-stretch gap-1.5" data-testid="zone-clocks" aria-label="Current time in US time zones">
-      {TIMEZONES.map((z) => {
+      {ZONES_WEST_TO_EAST.map((z) => {
         const c = sec ? clock(sec, z.value) : null;
         return (
           <div
