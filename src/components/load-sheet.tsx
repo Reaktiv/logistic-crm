@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronsUpDown } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, ChevronsUpDown, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -16,7 +16,7 @@ import { money, toLocalInput, zonedToMs } from "@/lib/format";
 import { sendDone, sendTyping } from "@/lib/realtime";
 import { byOrder, closeLoadSheet, useApp } from "@/lib/store";
 import { getSupabase } from "@/lib/supabase/client";
-import { LOAD_STATUSES, TIMEZONES, type Load, type LoadStatus } from "@/lib/types";
+import { LOAD_STATUSES, LOAD_STATUS_STYLE, TIMEZONES, type Load, type LoadStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Centred dialog used for both "+ Add load" and editing a load from the Loads page. */
@@ -26,11 +26,16 @@ export function LoadSheet() {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && closeLoadSheet()}>
       <DialogContent className="flex max-h-[calc(100vh-4rem)] max-w-[calc(100%-4rem)] flex-col gap-0 overflow-y-auto p-0 sm:max-w-5xl">
-        <DialogHeader className="p-4">
-          <DialogTitle>{loadId ? "Edit load" : "Add load"}</DialogTitle>
-          <DialogDescription>
-            {loadId ? "Changes appear on every open screen." : "Book a load exactly as it shows on Relay."}
-          </DialogDescription>
+        <DialogHeader className="flex-row items-center gap-3 p-4">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#0b5394] text-white">
+            <Truck className="size-5" />
+          </span>
+          <div className="space-y-0.5">
+            <DialogTitle>{loadId ? "Edit load" : "Add load"}</DialogTitle>
+            <DialogDescription>
+              {loadId ? "Changes appear on every open screen." : "Book a load exactly as it shows on Relay."}
+            </DialogDescription>
+          </div>
         </DialogHeader>
         {open && <LoadForm key={`${loadId ?? "new"}-${session}`} loadId={loadId} />}
       </DialogContent>
@@ -139,6 +144,7 @@ function LoadForm({ loadId }: { loadId: string | null }) {
 
   const driver = drivers[f.driver_id];
   const dispatcher = dispatchers[f.dispatcher_id];
+  const companyColor = companies[companyId]?.color ?? null;
 
   const miles = isNumber(f.miles) ? Number(f.miles) : NaN;
   const rate = isNumber(f.rate) ? Number(f.rate) : NaN;
@@ -236,6 +242,17 @@ function LoadForm({ loadId }: { loadId: string | null }) {
           <NativeSelect
             id="company"
             value={companyId}
+            // tinted with the company's own colour (Settings -> Companies)
+            className={companyColor ? "font-medium" : undefined}
+            style={
+              companyColor
+                ? {
+                    backgroundColor: `color-mix(in srgb, ${companyColor} 14%, white)`,
+                    borderColor: `color-mix(in srgb, ${companyColor} 45%, white)`,
+                    color: `color-mix(in srgb, ${companyColor} 70%, black)`,
+                  }
+                : undefined
+            }
             onChange={(e) => {
               const id = e.target.value;
               setCompanyId(id);
@@ -243,12 +260,12 @@ function LoadForm({ loadId }: { loadId: string | null }) {
               if (driver && driver.company_id !== id) setF((prev) => ({ ...prev, driver_id: "" }));
             }}
           >
-            <option value="">—</option>
+            <option value="" className="bg-white font-normal text-neutral-900">—</option>
             {Object.values(companies)
               .filter((c) => c.is_active || c.id === companyId)
               .sort(byOrder)
               .map((c) => (
-                <option key={c.id} value={c.id}>
+                <option key={c.id} value={c.id} className="bg-white font-normal text-neutral-900">
                   {c.name}
                 </option>
               ))}
@@ -282,8 +299,12 @@ function LoadForm({ loadId }: { loadId: string | null }) {
           </NativeSelect>
         </Field>
 
+        <div className="col-span-full grid gap-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 sm:grid-cols-2 lg:grid-cols-4 [&_input]:bg-white">
+          <div className="col-span-full flex items-center gap-1.5 text-xs font-semibold tracking-wide text-emerald-800 uppercase">
+            <ArrowUpFromLine className="size-3.5" /> Pickup
+          </div>
         <div className="grid grid-cols-[1fr_5.5rem] gap-3 sm:col-span-2">
-          <Field label="Pickup date & time" htmlFor="pickup_local" error={show("pickup_local")}>
+          <Field label="Date & time" htmlFor="pickup_local" error={show("pickup_local")}>
             <DateTimeInput id="pickup_local" value={f.pickup_local} invalid={Boolean(show("pickup_local"))} onChange={(v) => set("pickup_local", v)} />
           </Field>
           <Field label="Timezone" htmlFor="pickup_tz">
@@ -296,12 +317,17 @@ function LoadForm({ loadId }: { loadId: string | null }) {
             </NativeSelect>
           </Field>
         </div>
-        <Field className="sm:col-span-2" label="Pickup location" htmlFor="pickup_location" error={show("pickup_location")}>
+        <Field className="sm:col-span-2" label="Location" htmlFor="pickup_location" error={show("pickup_location")}>
           <Input id="pickup_location" placeholder="City, ST" value={f.pickup_location} onChange={(e) => set("pickup_location", e.target.value)} />
         </Field>
+        </div>
 
+        <div className="col-span-full grid gap-3 rounded-lg border border-orange-200 bg-orange-50/70 p-3 sm:grid-cols-2 lg:grid-cols-4 [&_input]:bg-white">
+          <div className="col-span-full flex items-center gap-1.5 text-xs font-semibold tracking-wide text-orange-800 uppercase">
+            <ArrowDownToLine className="size-3.5" /> Drop-off
+          </div>
         <div className="grid grid-cols-[1fr_5.5rem] gap-3 sm:col-span-2">
-          <Field label="Drop-off date & time" htmlFor="dropoff_local" error={show("dropoff_local")}>
+          <Field label="Date & time" htmlFor="dropoff_local" error={show("dropoff_local")}>
             <DateTimeInput id="dropoff_local" value={f.dropoff_local} invalid={Boolean(show("dropoff_local"))} onChange={(v) => set("dropoff_local", v)} />
           </Field>
           <Field label="Timezone" htmlFor="dropoff_tz">
@@ -314,9 +340,10 @@ function LoadForm({ loadId }: { loadId: string | null }) {
             </NativeSelect>
           </Field>
         </div>
-        <Field className="sm:col-span-2" label="Drop-off location" htmlFor="dropoff_location" error={show("dropoff_location")}>
+        <Field className="sm:col-span-2" label="Location" htmlFor="dropoff_location" error={show("dropoff_location")}>
           <Input id="dropoff_location" placeholder="City, ST" value={f.dropoff_location} onChange={(e) => set("dropoff_location", e.target.value)} />
         </Field>
+        </div>
 
         <div className="grid grid-cols-2 gap-3 sm:col-span-2">
           <Field label="Miles" htmlFor="miles" error={show("miles")}>
@@ -329,9 +356,14 @@ function LoadForm({ loadId }: { loadId: string | null }) {
 
         {loadId && (
           <Field label="Status" htmlFor="status">
-            <NativeSelect id="status" value={f.status} onChange={(e) => set("status", e.target.value as LoadStatus)}>
+            <NativeSelect
+              id="status"
+              value={f.status}
+              className={cn("font-medium", LOAD_STATUS_STYLE[f.status])}
+              onChange={(e) => set("status", e.target.value as LoadStatus)}
+            >
               {LOAD_STATUSES.map((s) => (
-                <option key={s.value} value={s.value}>
+                <option key={s.value} value={s.value} className="bg-white font-normal text-neutral-900">
                   {s.label}
                 </option>
               ))}
@@ -339,14 +371,14 @@ function LoadForm({ loadId }: { loadId: string | null }) {
           </Field>
         )}
 
-        <dl className={cn("grid grid-cols-2 gap-3 self-end rounded-lg border bg-neutral-50 px-3 py-2 text-sm", loadId ? "lg:col-span-1 sm:col-span-2" : "sm:col-span-2")}>
+        <dl className={cn("grid grid-cols-2 gap-3 self-end rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-sm", loadId ? "lg:col-span-1 sm:col-span-2" : "sm:col-span-2")}>
           <div>
-            <dt className="text-xs text-muted-foreground">$/mile</dt>
-            <dd className="font-medium tabular-nums" data-testid="preview-rpm">{rpm != null ? money(rpm) : "—"}</dd>
+            <dt className="text-xs text-indigo-700">$/mile</dt>
+            <dd className="font-semibold text-indigo-950 tabular-nums" data-testid="preview-rpm">{rpm != null ? money(rpm) : "—"}</dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Commission{pct != null ? ` (${pct}%)` : ""}</dt>
-            <dd className="font-medium tabular-nums" data-testid="preview-commission">{commission != null ? money(commission) : "—"}</dd>
+            <dt className="text-xs text-indigo-700">Commission{pct != null ? ` (${pct}%)` : ""}</dt>
+            <dd className="font-semibold text-indigo-950 tabular-nums" data-testid="preview-commission">{commission != null ? money(commission) : "—"}</dd>
           </div>
         </dl>
 

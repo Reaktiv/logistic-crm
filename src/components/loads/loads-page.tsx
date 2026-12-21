@@ -6,18 +6,9 @@ import { NativeSelect } from "@/components/native-select";
 import { ensureWeekLoaded } from "@/lib/data";
 import { formatShortInTz, formatWeek, money, number } from "@/lib/format";
 import { byOrder, cellKey, openLoadSheet, useApp } from "@/lib/store";
-import { LOAD_STATUSES, loadCounts, type Load, type LoadStatus } from "@/lib/types";
+import { LOAD_STATUSES, LOAD_STATUS_STYLE, loadCounts, type Load, type LoadStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const STATUS_STYLE: Record<LoadStatus, string> = {
-  booked: "bg-blue-100 text-blue-800",
-  in_transit: "bg-amber-100 text-amber-800",
-  delivered: "bg-green-100 text-green-800",
-  cancelled: "bg-neutral-200 text-neutral-600",
-  rejected: "bg-red-100 text-red-800",
-  removed: "bg-neutral-200 text-neutral-600",
-  tonu: "bg-neutral-200 text-neutral-600",
-};
 const STATUS_LABEL = Object.fromEntries(LOAD_STATUSES.map((s) => [s.value, s.label])) as Record<LoadStatus, string>;
 
 export function LoadsPage() {
@@ -210,7 +201,7 @@ const LoadRow = memo(function LoadRow({ id, no }: { id: string; no: number | nul
       <td>{dispatcher}</td>
       <td><CompanyTagById id={l.company_id} /></td>
       <td>
-        <span className={cn("rounded px-1.5 py-0.5 text-xs font-medium", STATUS_STYLE[l.status])}>{STATUS_LABEL[l.status]}</span>
+        <span className={cn("rounded border px-1.5 py-0.5 text-xs font-medium", LOAD_STATUS_STYLE[l.status])}>{STATUS_LABEL[l.status]}</span>
       </td>
     </tr>
   );
