@@ -149,11 +149,17 @@ export function CrudTable({
             <tr
               key={row.id}
               data-row={String(row.name)}
-              className={cn(row.is_active === false && "muted", reorder && "cursor-grab", dragId === row.id && "opacity-40")}
+              className={cn(
+                row.is_active === false && "muted",
+                // pressed: the row lifts (white, outlined); while dragging: its slot in the list is highlighted
+                reorder && "cursor-grab active:cursor-grabbing active:[&>td]:bg-white active:outline-2 active:-outline-offset-1 active:outline-neutral-400",
+                dragId === row.id && "outline-2 -outline-offset-1 outline-blue-500 [&>td]:bg-blue-50!",
+              )}
               draggable={reorder || undefined}
               onDragStart={(e) => {
                 e.dataTransfer.effectAllowed = "move";
                 e.dataTransfer.setData("text/plain", row.id);
+                e.dataTransfer.setDragImage(dragCard(String(row.name), e.currentTarget.offsetWidth), 20, 18);
                 setDragId(row.id);
               }}
               onDragOver={(e) => {
@@ -243,6 +249,35 @@ export function CrudTable({
       </Dialog>
     </div>
   );
+}
+
+/**
+ * What follows the cursor while a row is dragged: a solid white "button" with the row's name.
+ * (The browser's default is a see-through copy of the row, which is hard to read over the table.)
+ */
+function dragCard(name: string, rowWidth: number): HTMLElement {
+  const card = document.createElement("div");
+  card.textContent = `⋮⋮  ${name}`;
+  Object.assign(card.style, {
+    position: "fixed",
+    top: "-1000px",
+    left: "0",
+    boxSizing: "border-box",
+    width: `${Math.min(Math.max(rowWidth * 0.4, 220), 420)}px`,
+    padding: "8px 12px",
+    background: "#ffffff",
+    color: "#0a0a0a",
+    border: "1.5px solid #171717",
+    borderRadius: "8px",
+    font: "600 13px/1.2 var(--font-sans), system-ui, sans-serif",
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  } satisfies Partial<CSSStyleDeclaration>);
+  document.body.appendChild(card);
+  // the browser takes its snapshot right after dragstart; the element is not needed afterwards
+  setTimeout(() => card.remove(), 0);
+  return card;
 }
 
 function RowForm({
