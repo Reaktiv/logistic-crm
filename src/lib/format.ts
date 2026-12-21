@@ -39,11 +39,11 @@ export function formatInTz(iso: string | null, tz: string | null): string {
   return `${MONTHS[Number(p.month) - 1]} ${Number(p.day)}, ${p.hour}:${p.minute} ${p.timeZoneName}`;
 }
 
-/** "12/01 08:00 CST" — compact form for the loads table. */
+/** "12/01/2026 08:00 CST" — compact form for the loads table. */
 export function formatShortInTz(iso: string | null, tz: string | null): string {
   if (!iso) return "";
   const p = parts(iso, tz || "America/New_York");
-  return `${p.month}/${p.day} ${p.hour}:${p.minute} ${p.timeZoneName}`;
+  return `${p.month}/${p.day}/${p.year} ${p.hour}:${p.minute} ${p.timeZoneName}`;
 }
 
 /** Value for <input type="datetime-local"> showing the wall-clock time in `tz`. */
@@ -96,11 +96,12 @@ export function formatLongDate(date: string | null): string {
   return `${MONTHS_LONG[m - 1]} ${d}, ${y}`;
 }
 
-/** Week header: "Nov 29 – Dec 5" from the Sunday date. */
+/** Week header: "Nov 29 – Dec 5, 2026" from the Sunday date ("Dec 27, 2026 – Jan 2, 2027" across New Year). */
 export function formatWeek(weekStart: string): string {
   const [y, m, d] = weekStart.split("-").map(Number);
   const end = new Date(Date.UTC(y, m - 1, d + 6));
-  return `${MONTHS[m - 1]} ${d} – ${MONTHS[end.getUTCMonth()]} ${end.getUTCDate()}`;
+  const endYear = end.getUTCFullYear();
+  return `${MONTHS[m - 1]} ${d}${endYear === y ? "" : `, ${y}`} – ${MONTHS[end.getUTCMonth()]} ${end.getUTCDate()}, ${endYear}`;
 }
 
 /** Calendar date ("YYYY-MM-DD") of a moment in a timezone. */

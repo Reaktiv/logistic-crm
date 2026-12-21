@@ -68,7 +68,7 @@ export function DispatchersPage() {
         <NativeSelect aria-label="Week" className="w-72" value={week} onChange={(e) => setPicked(e.target.value)}>
           {weeks.map((w) => (
             <option key={w} value={w}>
-              {formatWeek(w)}, {w.slice(0, 4)}
+              {formatWeek(w)}
               {w === currentWeek ? " (this week)" : ""}
             </option>
           ))}

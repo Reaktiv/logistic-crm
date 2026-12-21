@@ -71,7 +71,7 @@ export function LoadsPage() {
           <option value="">Recent weeks</option>
           {weeks.map((w) => (
             <option key={w} value={w}>
-              {formatWeek(w)}, {w.slice(0, 4)}
+              {formatWeek(w)}
             </option>
           ))}
         </NativeSelect>
