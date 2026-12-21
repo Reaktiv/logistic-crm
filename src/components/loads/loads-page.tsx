@@ -52,7 +52,10 @@ export function LoadsPage() {
         const counted = list.filter((l) => l.status !== "cancelled");
         const miles = counted.reduce((sum, l) => sum + l.miles, 0);
         const gross = counted.reduce((sum, l) => sum + l.rate, 0);
-        return { weekStart, ids: list.map((l) => l.id), count: counted.length, miles, gross, rpm: miles > 0 ? gross / miles : 0 };
+        // row numbers restart at 1 every week; cancelled loads are not numbered, so the last number = the load count
+        let n = 0;
+        const rows = list.map((l) => ({ id: l.id, no: l.status === "cancelled" ? null : ++n }));
+        return { weekStart, rows, count: counted.length, miles, gross, rpm: miles > 0 ? gross / miles : 0 };
       });
   }, [loads, week, loadsFrom, dispatcherId, driverId, companyId, status]);
 
@@ -105,6 +108,7 @@ export function LoadsPage() {
         <table className="grid-table" data-testid="loads">
           <thead>
             <tr>
+              <th className="num w-0">#</th>
               <th>Load ID</th>
               <th>PU date</th>
               <th>PU location</th>
@@ -123,13 +127,13 @@ export function LoadsPage() {
             {groups.map((g) => (
               <Fragment key={g.weekStart}>
                 <tr className="week-bar" data-week={g.weekStart}>
-                  <td colSpan={12}>{formatWeek(g.weekStart)}</td>
+                  <td colSpan={13}>{formatWeek(g.weekStart)}</td>
                 </tr>
-                {g.ids.map((id) => (
-                  <LoadRow key={id} id={id} />
+                {g.rows.map((r) => (
+                  <LoadRow key={r.id} id={r.id} no={r.no} />
                 ))}
                 <tr className="week-foot" data-week-foot={g.weekStart}>
-                  <td colSpan={5}>
+                  <td colSpan={6}>
                     {g.count} {g.count === 1 ? "load" : "loads"}
                   </td>
                   <td className="num">{number(g.miles)}</td>
@@ -142,7 +146,7 @@ export function LoadsPage() {
             ))}
             {groups.length === 0 && (
               <tr>
-                <td colSpan={12} className="py-6! text-center! text-neutral-500">
+                <td colSpan={13} className="py-6! text-center! text-neutral-500">
                   No loads match these filters.
                 </td>
               </tr>
@@ -179,7 +183,7 @@ function LiveCell({
   );
 }
 
-const LoadRow = memo(function LoadRow({ id }: { id: string }) {
+const LoadRow = memo(function LoadRow({ id, no }: { id: string; no: number | null }) {
   const l = useApp((s) => s.loads[id]);
   const driver = useApp((s) => s.drivers[l?.driver_id ?? ""]?.name ?? "");
   const dispatcher = useApp((s) => s.dispatchers[l?.dispatcher_id ?? ""]?.name ?? "");
@@ -189,6 +193,7 @@ const LoadRow = memo(function LoadRow({ id }: { id: string }) {
 
   return (
     <tr className={cn("clickable", muted && "muted")} data-load={l.load_id} onClick={() => openLoadSheet(id)}>
+      <td className="num text-neutral-500">{no ?? "–"}</td>
       <LiveCell loadId={id} field="load_id" className="font-medium">{l.load_id}</LiveCell>
       <td>{formatShortInTz(l.pickup_at, l.pickup_tz)}</td>
       <LiveCell loadId={id} field="pickup_location">{l.pickup_location}</LiveCell>
