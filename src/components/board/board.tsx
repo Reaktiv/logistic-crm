@@ -21,6 +21,7 @@ export function Board() {
   const drivers = useApp((s) => s.drivers);
   const companies = useApp((s) => s.companies);
   const dispatchers = useApp((s) => s.dispatchers);
+  const loads = useApp((s) => s.loads);
   const now = useApp((s) => s.now);
   const tz = useApp((s) => s.settings?.business_tz ?? "America/New_York");
 
@@ -58,7 +59,24 @@ export function Board() {
     }
 
     // inside a company: by status in the order of the status list (Ready first, Home last), then the usual order
-    const byStatus = (a: Driver, b: Driver) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || byOrder(a, b);
+    // Drivers with the same status are then ordered by what happens next for them:
+    //   On the way -> drop-off time of the load they are hauling (soonest first)
+    //   Covered    -> pickup time of their next booked load (soonest first)
+    // A driver without such a load goes after the ones that have it. Other statuses keep the usual order.
+    const nextDropoff: Record<string, number> = {};
+    const nextPickup: Record<string, number> = {};
+    for (const l of Object.values(loads)) {
+      if (l.status === "in_transit") {
+        nextDropoff[l.driver_id] = Math.min(nextDropoff[l.driver_id] ?? Infinity, Date.parse(l.dropoff_at));
+      } else if (l.status === "booked") {
+        nextPickup[l.driver_id] = Math.min(nextPickup[l.driver_id] ?? Infinity, Date.parse(l.pickup_at));
+      }
+    }
+    const sortTime = (d: Driver) =>
+      d.status === "on_the_way" ? (nextDropoff[d.id] ?? Infinity) : d.status === "covered" ? (nextPickup[d.id] ?? Infinity) : 0;
+    const cmpTime = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1); // safe with Infinity
+    const byStatus = (a: Driver, b: Driver) =>
+      STATUS_RANK[a.status] - STATUS_RANK[b.status] || cmpTime(sortTime(a), sortTime(b)) || byOrder(a, b);
     const groups = queue
       ? []
       : Object.values(companies)
@@ -77,7 +95,7 @@ export function Board() {
       : [];
 
     return { groups, queueIds, counts, gross, required, total: visible.length, companyCount: new Set(visible.map((d) => d.company_id)).size };
-  }, [drivers, companies, companyId, status, dispatcherId, withinHours, queue, now]);
+  }, [drivers, companies, loads, companyId, status, dispatcherId, withinHours, queue, now]);
 
   const capacity = view.required > 0 ? `${Math.round((view.gross / view.required) * 100)}%` : "—";
   const colCount = queue ? 12 : 11;
