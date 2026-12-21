@@ -1,6 +1,6 @@
 "use client";
 
-import { CompanyTagById } from "@/components/company-tag";
+import { CompanyTagById, companyTint } from "@/components/company-tag";
 import { Fragment, memo, useMemo, useState } from "react";
 import { NativeSelect } from "@/components/native-select";
 import { ensureWeekLoaded } from "@/lib/data";
@@ -83,16 +83,30 @@ export function LoadsPage() {
             <option key={d.id} value={d.id}>{d.name}</option>
           ))}
         </NativeSelect>
-        <NativeSelect aria-label="Company filter" className="w-40 max-md:w-auto max-md:min-w-[8.5rem] max-md:flex-1" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
-          <option value="">All companies</option>
+        {/* company and status filters show their colours, in the list and once chosen */}
+        <NativeSelect
+          aria-label="Company filter"
+          className={cn("color-select w-40 max-md:w-auto max-md:min-w-[8.5rem] max-md:flex-1", companyId && "font-medium")}
+          style={companyTint(companies[companyId]?.color)}
+          value={companyId}
+          onChange={(e) => setCompanyId(e.target.value)}
+        >
+          <option value="" className="border-neutral-300 bg-white font-normal text-neutral-900">All companies</option>
           {Object.values(companies).sort(byOrder).map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
+            <option key={c.id} value={c.id} className="border-neutral-300 bg-white text-neutral-900" style={companyTint(c.color)}>
+              {c.name}
+            </option>
           ))}
         </NativeSelect>
-        <NativeSelect aria-label="Status filter" className="w-36" value={status} onChange={(e) => setStatus(e.target.value as LoadStatus | "")}>
-          <option value="">All statuses</option>
+        <NativeSelect
+          aria-label="Status filter"
+          className={cn("color-select w-36", status && "font-medium", status && LOAD_STATUS_STYLE[status])}
+          value={status}
+          onChange={(e) => setStatus(e.target.value as LoadStatus | "")}
+        >
+          <option value="" className="border-neutral-300 bg-white font-normal text-neutral-900">All statuses</option>
           {LOAD_STATUSES.map((s) => (
-            <option key={s.value} value={s.value}>{s.label}</option>
+            <option key={s.value} value={s.value} className={LOAD_STATUS_STYLE[s.value]}>{s.label}</option>
           ))}
         </NativeSelect>
       </div>

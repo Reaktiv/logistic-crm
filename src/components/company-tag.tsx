@@ -8,6 +8,16 @@ export const COMPANY_COLORS = [
   "#0891b2", "#db2777", "#65a30d", "#ea580c", "#475569",
 ];
 
+/** Inline colours for a select / option tinted with a company colour (undefined = plain). */
+export function companyTint(color: string | null | undefined): React.CSSProperties | undefined {
+  if (!color) return undefined;
+  return {
+    backgroundColor: `color-mix(in srgb, ${color} 14%, white)`,
+    borderColor: `color-mix(in srgb, ${color} 45%, white)`,
+    color: `color-mix(in srgb, ${color} 70%, black)`,
+  };
+}
+
 /** Company name as a small tag in the company's colour (plain text when it has none). */
 export function CompanyTag({ name, color }: { name: string; color?: string | null }) {
   if (!name) return null;
