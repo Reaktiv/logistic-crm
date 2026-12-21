@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -53,6 +53,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 function Sidebar() {
   const pathname = usePathname();
+  // Settings is a collapsible group: closed by default, already open when a settings page is shown.
+  const [settingsOpen, setSettingsOpen] = useState(() => pathname.startsWith("/settings"));
   const link = (href: string, label: string, nested = false) => {
     const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
     return (
@@ -61,7 +63,7 @@ function Sidebar() {
         href={href}
         className={cn(
           "block rounded-md px-2.5 py-1.5 text-sm text-neutral-700 hover:bg-neutral-200/60",
-          nested && "pl-5",
+          nested && "pl-3",
           active && "bg-neutral-200 font-medium text-neutral-950",
         )}
       >
@@ -80,8 +82,24 @@ function Sidebar() {
       </div>
       <nav className="flex-1 space-y-0.5 overflow-auto px-3">
         {NAV.map((n) => link(n.href, n.label))}
-        <div className="px-2.5 pt-4 pb-1 text-xs font-medium text-neutral-500">Settings</div>
-        {SETTINGS_NAV.map((n) => link(n.href, n.label, true))}
+        <button
+          type="button"
+          aria-expanded={settingsOpen}
+          aria-controls="settings-nav"
+          onClick={() => setSettingsOpen((o) => !o)}
+          className={cn(
+            "flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm text-neutral-700 hover:bg-neutral-200/60",
+            !settingsOpen && pathname.startsWith("/settings") && "bg-neutral-200 font-medium text-neutral-950",
+          )}
+        >
+          Settings
+          <ChevronDown className={cn("size-4 text-neutral-500 transition-transform", settingsOpen && "rotate-180")} />
+        </button>
+        {settingsOpen && (
+          <div id="settings-nav" className="ml-4 space-y-0.5 border-l border-neutral-300 pl-1.5">
+            {SETTINGS_NAV.map((n) => link(n.href, n.label, true))}
+          </div>
+        )}
       </nav>
       <div className="space-y-2 border-t px-4 py-3">
         <ConnectionIndicator />
