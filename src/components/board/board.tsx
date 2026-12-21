@@ -15,6 +15,8 @@ const QUEUE_DEFAULT_HOURS = 24;
 const COLS = { driver: 156, status: 100, pu: 122, prebook: 68, current: 126, ready: 166, gross: 76, required: 76, notes: 148, home: 116, updated: 66 };
 const QUEUE_COMPANY_COL = 110;
 
+const STATUS_RANK = Object.fromEntries(DRIVER_STATUSES.map((s, i) => [s.value, i])) as Record<DriverStatus, number>;
+
 export function Board() {
   const drivers = useApp((s) => s.drivers);
   const companies = useApp((s) => s.companies);
@@ -55,11 +57,13 @@ export function Board() {
       required += d.weekly_target;
     }
 
+    // inside a company: by status in the order of the status list (Ready first, Home last), then the usual order
+    const byStatus = (a: Driver, b: Driver) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || byOrder(a, b);
     const groups = queue
       ? []
       : Object.values(companies)
           .sort(byOrder)
-          .map((c) => ({ company: c, ids: visible.filter((d) => d.company_id === c.id).sort(byOrder).map((d) => d.id) }))
+          .map((c) => ({ company: c, ids: visible.filter((d) => d.company_id === c.id).sort(byStatus).map((d) => d.id) }))
           .filter((g) => g.ids.length);
 
     const queueIds = queue
