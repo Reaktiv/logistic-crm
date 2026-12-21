@@ -11,17 +11,25 @@ export type Driver = DriverRow & { current_week_gross: number };
 export type Load = Tables["loads"]["Row"];
 export type DispatcherWeek = Database["public"]["Views"]["v_dispatcher_week"]["Row"];
 
-export type DriverStatus = Database["public"]["Enums"]["driver_status"];
+/** A board status (Settings -> Statuses). drivers.status holds its `key`. */
+export type DriverStatusDef = Tables["driver_statuses"]["Row"];
 export type LoadStatus = Database["public"]["Enums"]["load_status"];
 
-export const DRIVER_STATUSES: { value: DriverStatus; label: string }[] = [
-  { value: "ready", label: "Ready" },
-  { value: "sleep", label: "Sleep" },
-  { value: "ready_today", label: "Ready Today" },
-  { value: "on_the_way", label: "On the way" },
-  { value: "covered", label: "Covered" },
-  { value: "not_ready", label: "Not Ready" },
-  { value: "home", label: "Home" },
+/** Pill colours for a status: the chosen background + a readable text colour of the same hue. */
+export function statusPillStyle(color: string | null | undefined): { backgroundColor: string; color: string } {
+  const bg = color && /^#[0-9a-f]{6}$/i.test(color) ? color : "#e5e5e5";
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16));
+  const dark = 0.2126 * r + 0.7152 * g + 0.0722 * b < 140; // perceived brightness
+  return {
+    backgroundColor: bg,
+    color: dark ? `color-mix(in srgb, ${bg} 14%, white)` : `color-mix(in srgb, ${bg} 32%, black)`,
+  };
+}
+
+/** The colours offered for a status in Settings (any other colour can be picked too). */
+export const STATUS_COLORS = [
+  "#ff0000", "#5a3286", "#473822", "#0a53a8", "#11734b", "#ffe5a0", "#bfe1f6",
+  "#ea580c", "#db2777", "#0891b2", "#65a30d", "#475569", "#d4edbc", "#e5e5e5",
 ];
 
 export const LOAD_STATUSES: { value: LoadStatus; label: string }[] = [

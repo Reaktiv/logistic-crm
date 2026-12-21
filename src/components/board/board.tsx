@@ -6,8 +6,8 @@ import { NativeSelect } from "@/components/native-select";
 import { CurrentCell, HomeCell, PrebookCell, ReadyCell, StatusCell, TextCell, UpdatedCell } from "@/components/board/cells";
 import { ZoneClocks } from "@/components/board/zone-clocks";
 import { dateInTz, formatLongDate, money } from "@/lib/format";
-import { byOrder, useApp } from "@/lib/store";
-import { DRIVER_STATUSES, type Driver, type DriverStatus } from "@/lib/types";
+import { byOrder, sortedStatuses, useApp } from "@/lib/store";
+import type { Driver } from "@/lib/types";
 
 const STALE_MS = 12 * 60 * 60 * 1000;
 const QUEUE_DEFAULT_HOURS = 24;
@@ -16,23 +16,27 @@ const QUEUE_DEFAULT_HOURS = 24;
 const COLS = { driver: 156, status: 100, pu: 122, prebook: 68, current: 126, ready: 166, gross: 76, required: 76, notes: 148, home: 116, updated: 66 };
 const QUEUE_COMPANY_COL = 110;
 
-const STATUS_RANK = Object.fromEntries(DRIVER_STATUSES.map((s, i) => [s.value, i])) as Record<DriverStatus, number>;
 
 export function Board() {
   const drivers = useApp((s) => s.drivers);
   const companies = useApp((s) => s.companies);
   const dispatchers = useApp((s) => s.dispatchers);
+  const statusMap = useApp((s) => s.statuses);
+  const statusList = useMemo(() => sortedStatuses(statusMap), [statusMap]);
   const loads = useApp((s) => s.loads);
   const now = useApp((s) => s.now);
   const tz = useApp((s) => s.settings?.business_tz ?? "America/New_York");
 
   const [companyId, setCompanyId] = useState("");
-  const [status, setStatus] = useState<DriverStatus | "">("");
+  const [status, setStatus] = useState("");
   const [dispatcherId, setDispatcherId] = useState("");
   const [withinHours, setWithinHours] = useState("");
   const [queue, setQueue] = useState(false);
 
   const view = useMemo(() => {
+    // order and "counts as ready" come from Settings -> Statuses
+    const STATUS_RANK: Record<string, number> = Object.fromEntries(statusList.map((st, i) => [st.key, i]));
+    const readyKeys = new Set(statusList.filter((st) => st.is_ready).map((st) => st.key));
     const hours = Number(withinHours);
     const limit = withinHours && hours >= 0 ? now + hours * 3_600_000 : null;
     const queueLimit = limit ?? now + QUEUE_DEFAULT_HOURS * 3_600_000;
@@ -46,15 +50,17 @@ export function Board() {
         (!status || d.status === status) &&
         (!dispatcherId || d.dispatcher_id === dispatcherId) &&
         (queue
-          ? d.status === "ready" || d.status === "ready_today" || ((d.status === "on_the_way" || d.status === "covered") && readyBy(d, queueLimit))
+          ? readyKeys.has(d.status) || ((d.status === "on_the_way" || d.status === "covered") && readyBy(d, queueLimit))
           : limit === null || readyBy(d, limit)),
     );
 
-    const counts = Object.fromEntries(DRIVER_STATUSES.map((s) => [s.value, 0])) as Record<DriverStatus, number>;
+    const counts: Record<string, number> = Object.fromEntries(statusList.map((s) => [s.key, 0]));
     let gross = 0;
     let required = 0;
+    let readyCount = 0;
     for (const d of visible) {
-      counts[d.status]++;
+      counts[d.status] = (counts[d.status] ?? 0) + 1;
+      if (readyKeys.has(d.status)) readyCount++;
       gross += d.current_week_gross;
       required += d.weekly_target;
     }
@@ -77,7 +83,7 @@ export function Board() {
       d.status === "on_the_way" ? (nextDropoff[d.id] ?? Infinity) : d.status === "covered" ? (nextPickup[d.id] ?? Infinity) : 0;
     const cmpTime = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1); // safe with Infinity
     const byStatus = (a: Driver, b: Driver) =>
-      STATUS_RANK[a.status] - STATUS_RANK[b.status] || cmpTime(sortTime(a), sortTime(b)) || byOrder(a, b);
+      (STATUS_RANK[a.status] ?? 999) - (STATUS_RANK[b.status] ?? 999) || cmpTime(sortTime(a), sortTime(b)) || byOrder(a, b);
     const groups = queue
       ? []
       : Object.values(companies)
@@ -95,8 +101,8 @@ export function Board() {
           .map((d) => d.id)
       : [];
 
-    return { groups, queueIds, counts, gross, required, total: visible.length, companyCount: new Set(visible.map((d) => d.company_id)).size };
-  }, [drivers, companies, loads, companyId, status, dispatcherId, withinHours, queue, now]);
+    return { groups, queueIds, counts, readyCount, gross, required, total: visible.length, companyCount: new Set(visible.map((d) => d.company_id)).size };
+  }, [drivers, companies, loads, statusList, companyId, status, dispatcherId, withinHours, queue, now]);
 
   const capacity = view.required > 0 ? `${Math.round((view.gross / view.required) * 100)}%` : "—";
   const colCount = queue ? 12 : 11;
@@ -111,10 +117,10 @@ export function Board() {
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </NativeSelect>
-        <NativeSelect aria-label="Status filter" className="w-36" value={status} onChange={(e) => setStatus(e.target.value as DriverStatus | "")}>
+        <NativeSelect aria-label="Status filter" className="w-36" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
-          {DRIVER_STATUSES.map((s) => (
-            <option key={s.value} value={s.value}>{s.label}</option>
+          {statusList.map((s) => (
+            <option key={s.key} value={s.key}>{s.name}</option>
           ))}
         </NativeSelect>
         <NativeSelect aria-label="Dispatcher filter" className="w-40 max-md:w-auto max-md:min-w-[8.5rem] max-md:flex-1" value={dispatcherId} onChange={(e) => setDispatcherId(e.target.value)}>
@@ -172,13 +178,14 @@ export function Board() {
               <td colSpan={queue ? 3 : 2} style={{ textAlign: "left", paddingLeft: 8 }} data-testid="today">
                 Today: {formatLongDate(dateInTz(now, tz))}
               </td>
-              <td colSpan={2} data-testid="ready-count">{view.counts.ready + view.counts.ready_today}</td>
+              <td colSpan={2} data-testid="ready-count">{view.readyCount}</td>
               <td>{view.companyCount}</td>
               <td />
               <td colSpan={2} title={`${money(view.gross)} of ${money(view.required)}`} data-testid="capacity">{capacity}</td>
               <td colSpan={3} style={{ fontSize: 11.5, whiteSpace: "normal", lineHeight: 1.15 }}>
-                {DRIVER_STATUSES.filter((s) => s.value !== "ready" && s.value !== "ready_today")
-                  .map((s) => `${s.label}: ${view.counts[s.value]}`.replace(/ /g, "\u00a0"))
+                {statusList
+                  .filter((s) => !s.is_ready)
+                  .map((s) => `${s.name}: ${view.counts[s.key] ?? 0}`.replace(/ /g, "\u00a0"))
                   .join(" · ")}
               </td>
             </tr>

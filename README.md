@@ -117,6 +117,7 @@ The web app (and the future bot) only call tables / views / RPCs; React contains
 | Status automation over time | `run_status_job()` every minute via `pg_cron` |
 | Totals (cancelled loads excluded) | views `v_driver_board`, `v_dispatcher_week` |
 | Audit trail | `driver_status_log`, `load_log` (triggers) |
+| Board statuses (names, colours, order, "counts as ready") | table `driver_statuses`, edited in Settings → Statuses; `drivers.status` stores its `key`. The keys `covered`, `on_the_way`, `ready_today`, `not_ready` are used by the automation and cannot be deleted |
 | Access | RLS: `authenticated` = full access, `anon` = nothing; Realtime topic `crm` is private |
 
 ### Status automation (kept deliberately simple)

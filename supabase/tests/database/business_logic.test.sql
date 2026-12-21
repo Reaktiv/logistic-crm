@@ -1,7 +1,7 @@
 -- DB business-logic tests (pgTAP). Run with: npm run test:db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(37);
 
 -- Fixtures ------------------------------------------------------------------
 update public.settings set business_tz = 'America/New_York', default_commission_pct = 1.5;
@@ -90,7 +90,7 @@ select throws_ok(
 -- 4. Driver-status trigger ---------------------------------------------------------
 -- a back-filled (already delivered) load must not touch the board
 select is((select status from public.drivers where id = '00000000-0000-0000-0000-0000000000a2'),
-  'home'::public.driver_status, 'loads with a past drop-off do not change the driver');
+  'home', 'loads with a past drop-off do not change the driver');
 
 select lives_ok(
   $$ select public.add_load('LIVE-1', '00000000-0000-0000-0000-0000000000a1',
@@ -139,6 +139,19 @@ select is(
    where w.dispatcher_id = '00000000-0000-0000-0000-0000000000d1'),
   (11600.00 - (select sum(rate) from public.loads where load_id in ('COMM-1', 'COMM-2')))::numeric,
   'and leave the dispatcher totals');
+
+-- 6. Editable driver statuses (Settings -> Statuses) ---------------------------------
+insert into public.driver_statuses (name, color) values ('In the Shop!', '#ea580c');
+select is((select key from public.driver_statuses where name = 'In the Shop!'), 'in_the_shop',
+  'a new status gets its key from its name');
+update public.driver_statuses set name = 'Shop', key = 'hacked' where name = 'In the Shop!';
+select is((select key from public.driver_statuses where name = 'Shop'), 'in_the_shop',
+  'renaming never changes the key drivers point at');
+select throws_ok($$ delete from public.driver_statuses where key = 'covered' $$, '23514', null,
+  'statuses the automation sets cannot be deleted');
+update public.drivers set status = 'in_the_shop' where id = '00000000-0000-0000-0000-0000000000a1';
+select throws_ok($$ delete from public.driver_statuses where key = 'in_the_shop' $$, '23503', null,
+  'a status still used by a driver cannot be deleted');
 
 select * from finish();
 rollback;

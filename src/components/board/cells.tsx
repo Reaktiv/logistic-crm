@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DateTimeInput } from "@/components/date-time-input";
 import { Input } from "@/components/ui/input";
@@ -10,8 +10,8 @@ import { NativeSelect } from "@/components/native-select";
 import { setDriverReady, updateDriver } from "@/lib/data";
 import { ago, dateInTz, daysBetween, formatDate, formatInTz, money, relativeTime, toLocalInput } from "@/lib/format";
 import { sendDone, sendTyping, setFocus } from "@/lib/realtime";
-import { cellKey, useApp } from "@/lib/store";
-import { DRIVER_STATUSES, TIMEZONES, type DriverStatus } from "@/lib/types";
+import { cellKey, sortedStatuses, useApp } from "@/lib/store";
+import { statusPillStyle, TIMEZONES } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const SAVE_DEBOUNCE_MS = 400;
@@ -103,19 +103,24 @@ export const StatusCell = memo(function StatusCell({ driverId }: { driverId: str
   const key = cellKey("drivers", driverId, "status");
   const status = useApp((s) => s.drivers[driverId]?.status ?? "not_ready");
   const focusColor = useApp((s) => s.focus[key]);
+  // statuses come from Settings -> Statuses (names, colours, order)
+  const statusMap = useApp((s) => s.statuses);
+  const list = useMemo(() => sortedStatuses(statusMap), [statusMap]);
+  const current = list.find((s) => s.key === status);
   return (
     <td data-col="status" {...remoteProps(focusColor)}>
-      <span className={`pill-wrap pill-${status}`}>
+      <span className="pill-wrap" style={statusPillStyle(current?.color)}>
         <select
           aria-label="status"
           value={status}
           onFocus={() => setFocus(key)}
           onBlur={() => setFocus(null)}
-          onChange={(e) => void updateDriver(driverId, { status: e.target.value as DriverStatus })}
+          onChange={(e) => void updateDriver(driverId, { status: e.target.value })}
         >
-          {DRIVER_STATUSES.map((s) => (
-            <option key={s.value} value={s.value} className={`pill-${s.value}`}>
-              {s.label}
+          {!current && <option value={status}>{status}</option>}
+          {list.map((s) => (
+            <option key={s.key} value={s.key} style={statusPillStyle(s.color)}>
+              {s.name}
             </option>
           ))}
         </select>

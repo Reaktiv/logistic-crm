@@ -27,9 +27,11 @@ export type FieldDef = {
   align?: "right";
   /** edited in the form but has no table column of its own */
   hideInTable?: boolean;
+  /** shown as a table column only: not in the form and never sent to the database */
+  formHidden?: boolean;
 };
 
-type TableName = "companies" | "dispatchers" | "drivers";
+type TableName = "companies" | "dispatchers" | "drivers" | "driver_statuses";
 
 /** Simple CRUD table + dialog used by all three Settings pages. */
 export function CrudTable({
@@ -102,7 +104,9 @@ export function CrudTable({
     if (error) {
       toast.error(
         error.code === "23503"
-          ? `${String(row.name)} is used by existing drivers or loads. Set it to inactive instead.`
+          ? table === "driver_statuses"
+            ? `${String(row.name)} is the status of some drivers. Move them to another status first.`
+            : `${String(row.name)} is used by existing drivers or loads. Set it to inactive instead.`
           : error.message,
       );
     } else {
@@ -220,7 +224,7 @@ export function CrudTable({
               key={editing === "new" ? "new" : editing.id}
               table={table}
               singular={singular}
-              fields={fields}
+              fields={fields.filter((f) => !f.formHidden)}
               row={editing === "new" ? null : editing}
               nextSortOrder={reorder ? Math.max(0, ...rows.map((r) => Number(r.sort_order) || 0)) + 1 : undefined}
               onDone={() => setEditing(null)}
@@ -397,6 +401,28 @@ function RowForm({
                     </button>
                   );
                 })}
+                {/* any other colour */}
+                <label
+                  title="Other colour"
+                  className={cn(
+                    "relative grid size-7 cursor-pointer place-items-center overflow-hidden rounded-full border border-black/10 text-xs font-bold outline-offset-2",
+                    values[f.key] && !f.options?.some((o) => o.value === values[f.key]) && "outline-2 outline-neutral-900",
+                  )}
+                  style={{
+                    background:
+                      values[f.key] && !f.options?.some((o) => o.value === values[f.key])
+                        ? String(values[f.key])
+                        : "conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
+                  }}
+                >
+                  <input
+                    type="color"
+                    aria-label="Other colour"
+                    className="absolute inset-0 cursor-pointer opacity-0"
+                    value={/^#[0-9a-f]{6}$/i.test(String(values[f.key])) ? String(values[f.key]) : "#888888"}
+                    onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value.toLowerCase() }))}
+                  />
+                </label>
               </div>
             </div>
           );

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Building2, ChevronDown, Headset, LayoutDashboard, LogOut, Menu, Package, Plus, Settings, SlidersHorizontal, Truck, X } from "lucide-react";
+import { Building2, ChevronDown, Headset, LayoutDashboard, LogOut, Menu, Package, Plus, Settings, SlidersHorizontal, Tags, Truck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,6 +29,7 @@ const SETTINGS_NAV = [
   { href: "/settings/companies", label: "Companies", icon: Building2 },
   { href: "/settings/drivers", label: "Drivers", icon: Truck },
   { href: "/settings/dispatchers", label: "Dispatchers", icon: Headset },
+  { href: "/settings/statuses", label: "Statuses", icon: Tags },
   { href: "/settings/general", label: "General", icon: SlidersHorizontal },
 ];
 

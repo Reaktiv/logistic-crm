@@ -20,7 +20,7 @@ insert into public.drivers
   (company_id, dispatcher_id, name, is_team, phone, weekly_target, sort_order,
    status, current_location, ready_at, ready_tz, home_by, home_location, notes)
 select c.id, dp.id, v.name, v.is_team, v.phone, v.target, v.sort_order,
-       v.status::public.driver_status, v.current_location,
+       v.status, v.current_location,
        case when v.ready_in_h is null then null else date_trunc('minute', now()) + make_interval(hours => v.ready_in_h) end,
        v.ready_tz,
        case when v.home_in_d is null then null else public.business_today() + v.home_in_d end,

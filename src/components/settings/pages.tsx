@@ -9,7 +9,8 @@ import { NativeSelect } from "@/components/native-select";
 import { COMPANY_COLORS, CompanyTag, CompanyTagById } from "@/components/company-tag";
 import { CrudTable, type FieldDef } from "@/components/settings/crud";
 import { dateInTz, formatLongDate, money } from "@/lib/format";
-import { byOrder, useApp } from "@/lib/store";
+import { STATUS_COLORS, statusPillStyle } from "@/lib/types";
+import { byOrder, sortedStatuses, useApp } from "@/lib/store";
 import { getSupabase } from "@/lib/supabase/client";
 
 const active: FieldDef = { key: "is_active", label: "Active", type: "checkbox", defaultValue: true };
@@ -140,6 +141,61 @@ export function DriversSettings() {
           render: (r) => formatLongDate(String(r.joined_on)),
         },
         active,
+      ]}
+    />
+  );
+}
+
+/** Board statuses: names, colours, order and which ones count as "ready". */
+export function StatusesSettings() {
+  const statuses = useApp((s) => s.statuses);
+  const rows = useMemo(() => sortedStatuses(statuses), [statuses]);
+  return (
+    <CrudTable
+      table="driver_statuses"
+      title="Statuses"
+      singular="status"
+      rows={rows}
+      reorder
+      fields={[
+        {
+          key: "name",
+          label: "Name",
+          type: "text",
+          required: true,
+          render: (row) => (
+            <span
+              className="inline-block min-w-28 rounded-full px-3 py-0.5 text-center text-xs font-bold"
+              style={statusPillStyle(row.color as string)}
+            >
+              {String(row.name)}
+            </span>
+          ),
+        },
+        {
+          key: "color",
+          label: "Color",
+          type: "color",
+          required: true,
+          defaultValue: STATUS_COLORS.find((c) => !rows.some((r) => r.color === c)) ?? STATUS_COLORS[0],
+          options: STATUS_COLORS.map((c) => ({ value: c, label: c })),
+          hideInTable: true,
+        },
+        {
+          key: "is_ready",
+          label: "Counts as ready (Ready trucks number and Ready queue)",
+          type: "checkbox",
+          defaultValue: false,
+          render: (row) => (row.is_ready ? "Yes" : ""),
+        },
+        {
+          key: "is_system",
+          label: "Set automatically",
+          type: "checkbox",
+          formHidden: true,
+          render: (row) =>
+            row.is_system ? <span className="text-xs text-neutral-500">Yes — can be renamed, not deleted</span> : "",
+        },
       ]}
     />
   );

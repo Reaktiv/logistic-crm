@@ -77,16 +77,30 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"drivers": {
+                },"driver_statuses": {
                   Row: {
-                    "company_id": string,"created_at": string,"current_location": string | null,"dispatcher_id": string,"home_by": string | null,"home_location": string | null,"id": string,"is_active": boolean,"is_team": boolean,"joined_on": string,"name": string,"notes": string | null,"phone": string | null,"prebook": boolean,"pu_location": string | null,"ready_at": string | null,"ready_tz": string | null,"sort_order": number,"status": Database["public"]['Enums']["driver_status"],"status_updated_at": string,"updated_at": string,"weekly_target": number
+                    "color": string,"created_at": string,"id": string,"is_ready": boolean,"is_system": boolean,"key": string,"name": string,"sort_order": number,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "company_id": string,"created_at"?: string,"current_location"?: string | null,"dispatcher_id": string,"home_by"?: string | null,"home_location"?: string | null,"id"?: string,"is_active"?: boolean,"is_team"?: boolean,"joined_on"?: string,"name": string,"notes"?: string | null,"phone"?: string | null,"prebook"?: boolean,"pu_location"?: string | null,"ready_at"?: string | null,"ready_tz"?: string | null,"sort_order"?: number,"status"?: Database["public"]['Enums']["driver_status"],"status_updated_at"?: string,"updated_at"?: string,"weekly_target"?: number
+                    "color"?: string,"created_at"?: string,"id"?: string,"is_ready"?: boolean,"is_system"?: boolean,"key"?: string,"name": string,"sort_order"?: number,"updated_at"?: string
                   }
                   Update: {
-                    "company_id"?: string,"created_at"?: string,"current_location"?: string | null,"dispatcher_id"?: string,"home_by"?: string | null,"home_location"?: string | null,"id"?: string,"is_active"?: boolean,"is_team"?: boolean,"joined_on"?: string,"name"?: string,"notes"?: string | null,"phone"?: string | null,"prebook"?: boolean,"pu_location"?: string | null,"ready_at"?: string | null,"ready_tz"?: string | null,"sort_order"?: number,"status"?: Database["public"]['Enums']["driver_status"],"status_updated_at"?: string,"updated_at"?: string,"weekly_target"?: number
+                    "color"?: string,"created_at"?: string,"id"?: string,"is_ready"?: boolean,"is_system"?: boolean,"key"?: string,"name"?: string,"sort_order"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"drivers": {
+                  Row: {
+                    "company_id": string,"created_at": string,"current_location": string | null,"dispatcher_id": string,"home_by": string | null,"home_location": string | null,"id": string,"is_active": boolean,"is_team": boolean,"joined_on": string,"name": string,"notes": string | null,"phone": string | null,"prebook": boolean,"pu_location": string | null,"ready_at": string | null,"ready_tz": string | null,"sort_order": number,"status": string,"status_updated_at": string,"updated_at": string,"weekly_target": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"current_location"?: string | null,"dispatcher_id": string,"home_by"?: string | null,"home_location"?: string | null,"id"?: string,"is_active"?: boolean,"is_team"?: boolean,"joined_on"?: string,"name": string,"notes"?: string | null,"phone"?: string | null,"prebook"?: boolean,"pu_location"?: string | null,"ready_at"?: string | null,"ready_tz"?: string | null,"sort_order"?: number,"status"?: string,"status_updated_at"?: string,"updated_at"?: string,"weekly_target"?: number
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"current_location"?: string | null,"dispatcher_id"?: string,"home_by"?: string | null,"home_location"?: string | null,"id"?: string,"is_active"?: boolean,"is_team"?: boolean,"joined_on"?: string,"name"?: string,"notes"?: string | null,"phone"?: string | null,"prebook"?: boolean,"pu_location"?: string | null,"ready_at"?: string | null,"ready_tz"?: string | null,"sort_order"?: number,"status"?: string,"status_updated_at"?: string,"updated_at"?: string,"weekly_target"?: number
                   }
                   Relationships: [
                     {
@@ -101,6 +115,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "dispatchers"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "drivers_status_fkey"
+      columns: ["status"]
+isOneToOne: false
+      referencedRelation: "driver_statuses"
+      referencedColumns: ["key"]
     }
                   ]
                 },"load_log": {
@@ -188,7 +208,7 @@ isOneToOne: false
                   ]
                 },"v_driver_board": {
                   Row: {
-                    "company_id": string,"company_name": string,"company_sort_order": number,"created_at": string,"current_location": string | null,"current_week_gross": number,"dispatcher_id": string,"dispatcher_name": string,"home_by": string | null,"home_location": string | null,"id": string,"is_active": boolean,"is_team": boolean,"joined_on": string,"name": string,"notes": string | null,"pct_of_target": number | null,"phone": string | null,"prebook": boolean,"pu_location": string | null,"ready_at": string | null,"ready_tz": string | null,"required": number,"sort_order": number,"status": Database["public"]['Enums']["driver_status"],"status_updated_at": string,"updated_at": string,"weekly_target": number
+                    "company_id": string,"company_name": string,"company_sort_order": number,"created_at": string,"current_location": string | null,"current_week_gross": number,"dispatcher_id": string,"dispatcher_name": string,"home_by": string | null,"home_location": string | null,"id": string,"is_active": boolean,"is_team": boolean,"joined_on": string,"name": string,"notes": string | null,"pct_of_target": number | null,"phone": string | null,"prebook": boolean,"pu_location": string | null,"ready_at": string | null,"ready_tz": string | null,"required": number,"sort_order": number,"status": string,"status_updated_at": string,"updated_at": string,"weekly_target": number
                   }
                   ComputedFields: never
                   Relationships: [
@@ -204,6 +224,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "dispatchers"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "drivers_status_fkey"
+      columns: ["status"]
+isOneToOne: false
+      referencedRelation: "driver_statuses"
+      referencedColumns: ["key"]
     }
                   ]
                 },"v_weekly_loads": {
@@ -322,7 +348,7 @@ isOneToOne: false
 "ready_at": string | null,
 "ready_tz": string | null,
 "sort_order": number,
-"status": Database["public"]['Enums']["driver_status"],
+"status": string,
 "status_updated_at": string,
 "updated_at": string,
 "weekly_target": number
@@ -372,7 +398,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "driver_status": "ready"|"sleep"|"ready_today"|"on_the_way"|"covered"|"home"|"not_ready","load_status": "booked"|"in_transit"|"delivered"|"cancelled"|"tonu"|"rejected"|"removed"
+            "load_status": "booked"|"in_transit"|"delivered"|"cancelled"|"tonu"|"rejected"|"removed"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -492,7 +518,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "driver_status": ["ready", "sleep", "ready_today", "on_the_way", "covered", "home", "not_ready"],"load_status": ["booked", "in_transit", "delivered", "cancelled", "tonu", "rejected", "removed"]
+            "load_status": ["booked", "in_transit", "delivered", "cancelled", "tonu", "rejected", "removed"]
           }
         }
 } as const

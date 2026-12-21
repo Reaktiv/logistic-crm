@@ -46,15 +46,16 @@ export function resync(): Promise<void> {
   syncing = (async () => {
     try {
       const sb = getSupabase();
-      const [settings, week, companies, dispatchers, drivers, weeks] = await Promise.all([
+      const [settings, week, companies, dispatchers, drivers, weeks, statuses] = await Promise.all([
         sb.from("settings").select("*").eq("id", 1).single(),
         sb.rpc("current_week_start"),
         sb.from("companies").select("*"),
         sb.from("dispatchers").select("*"),
         sb.from("v_driver_board").select("*"),
         sb.from("v_dispatcher_week").select("week_start"),
+        sb.from("driver_statuses").select("*"),
       ]);
-      const failed = [settings, week, companies, dispatchers, drivers, weeks].find((r) => r.error);
+      const failed = [settings, week, companies, dispatchers, drivers, weeks, statuses].find((r) => r.error);
       if (failed?.error) throw failed.error;
 
       const weekStart = week.data as string;
@@ -67,6 +68,7 @@ export function resync(): Promise<void> {
         settings: settings.data as Settings,
         weekStart,
         companies: index(companies.data as Company[]),
+        statuses: index(statuses.data ?? []),
         dispatchers: index(dispatchers.data as Dispatcher[]),
         drivers: index(drivers.data as unknown as Driver[]),
         loads: index(loads),
@@ -120,7 +122,7 @@ export function applyDbChange(change: DbChange) {
   const id = ((record ?? old_record)?.id ?? "") as string;
   const s = useApp.getState();
 
-  const upsert = <K extends "companies" | "dispatchers" | "loads">(key: K) => {
+  const upsert = <K extends "companies" | "dispatchers" | "loads" | "statuses">(key: K) => {
     if (operation === "DELETE") {
       useApp.setState({ [key]: omit(s[key] as Record<string, unknown>, id) } as never);
       return;
@@ -143,6 +145,9 @@ export function applyDbChange(change: DbChange) {
       if (!prev) refreshGross([id]);
       return;
     }
+    case "driver_statuses":
+      upsert("statuses");
+      return;
     case "loads": {
       upsert("loads");
       const st = useApp.getState();

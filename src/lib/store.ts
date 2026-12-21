@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Company, Dispatcher, Driver, Load, Settings } from "@/lib/types";
+import type { Company, Dispatcher, Driver, Load, Settings, DriverStatusDef } from "@/lib/types";
 
 /** A value someone on another screen is typing right now (not saved yet). */
 export type RemoteEdit = { value: string; clientId: string; color: string };
@@ -17,6 +17,8 @@ export type AppState = {
   /** Sunday of the current business week (from the database). */
   weekStart: string;
   companies: Record<string, Company>;
+  /** Board statuses by id (Settings -> Statuses). */
+  statuses: Record<string, DriverStatusDef>;
   dispatchers: Record<string, Dispatcher>;
   drivers: Record<string, Driver>;
   loads: Record<string, Load>;
@@ -41,6 +43,7 @@ export const useApp = create<AppState>(() => ({
   settings: null,
   weekStart: "",
   companies: {},
+  statuses: {},
   dispatchers: {},
   drivers: {},
   loads: {},
@@ -71,3 +74,8 @@ export function omit<T>(map: Record<string, T>, key: string): Record<string, T> 
 
 export const byOrder = <T extends { sort_order: number; name: string }>(a: T, b: T) =>
   a.sort_order - b.sort_order || a.name.localeCompare(b.name);
+
+/** Board statuses in their Settings order. */
+export function sortedStatuses(statuses: Record<string, DriverStatusDef>): DriverStatusDef[] {
+  return Object.values(statuses).sort(byOrder);
+}

@@ -43,7 +43,7 @@ select lives_ok($$ select public.run_status_job() $$, 'run_status_job() runs');
 
 -- 1. pickup passed
 select is((select status from public.loads where load_id = 'JOB-A1'), 'in_transit'::public.load_status, 'pickup passed: load -> in_transit');
-select is((select status from public.drivers where id = '00000000-0000-0000-0000-0000000000a1'), 'on_the_way'::public.driver_status, 'pickup passed: driver covered -> on_the_way');
+select is((select status from public.drivers where id = '00000000-0000-0000-0000-0000000000a1'), 'on_the_way', 'pickup passed: driver covered -> on_the_way');
 
 -- 2. drop-off passed, no next load
 select is((select status from public.loads where load_id = 'JOB-A2'), 'delivered'::public.load_status, 'drop-off passed: load -> delivered');
@@ -69,17 +69,17 @@ select results_eq(
   'a manually set status (Home) is kept; only the location follows the load');
 
 -- 3. drop-off is today
-select is((select status from public.drivers where id = '00000000-0000-0000-0000-0000000000a5'), 'ready_today'::public.driver_status, 'drop-off today, nothing booked: on_the_way -> ready_today');
+select is((select status from public.drivers where id = '00000000-0000-0000-0000-0000000000a5'), 'ready_today', 'drop-off today, nothing booked: on_the_way -> ready_today');
 select is((select status from public.loads where load_id = 'JOB-A5'), 'in_transit'::public.load_status, 'the load itself stays in transit until drop-off passes');
 
 -- untouched
 select is((select status from public.loads where load_id = 'JOB-A6'), 'booked'::public.load_status, 'future loads are not touched');
-select is((select status from public.drivers where id = '00000000-0000-0000-0000-0000000000a6'), 'covered'::public.driver_status, 'their driver stays covered');
+select is((select status from public.drivers where id = '00000000-0000-0000-0000-0000000000a6'), 'covered', 'their driver stays covered');
 
 -- idempotent: a second run changes nothing, and a manual override made in between sticks
 update public.drivers set status = 'not_ready' where id = '00000000-0000-0000-0000-0000000000a2';
 select is(public.run_status_job(), '{"started": 0, "delivered": 0, "ready_today": 0}'::jsonb, 'second run is a no-op');
-select is((select status from public.drivers where id = '00000000-0000-0000-0000-0000000000a2'), 'not_ready'::public.driver_status, 'manual override after the job is not undone');
+select is((select status from public.drivers where id = '00000000-0000-0000-0000-0000000000a2'), 'not_ready', 'manual override after the job is not undone');
 select is((select count(*)::int from public.driver_status_log where driver_id = '00000000-0000-0000-0000-0000000000a2' and new ->> 'status' = 'ready_today'), 1, 'job changes are written to driver_status_log');
 
 select * from finish();
