@@ -2,9 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { LoadSheet } from "@/components/load-sheet";
 import { getSupabase } from "@/lib/supabase/client";
 import { startRealtime, stopRealtime } from "@/lib/realtime";
@@ -77,21 +85,55 @@ function Sidebar() {
       </nav>
       <div className="space-y-2 border-t px-4 py-3">
         <ConnectionIndicator />
-        <button
-          type="button"
-          className="text-sm text-neutral-600 underline-offset-2 hover:text-neutral-950 hover:underline"
-          onClick={async () => {
-            stopRealtime();
-            await getSupabase().auth.signOut();
-            // full page load on purpose: drops all in-memory data and sockets
-            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-            window.location.assign("/login");
-          }}
-        >
-          Logout
-        </button>
+        <LogoutButton />
       </div>
     </aside>
+  );
+}
+
+function LogoutButton() {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="text-sm text-neutral-600 underline-offset-2 hover:text-neutral-950 hover:underline"
+        onClick={() => setOpen(true)}
+      >
+        Logout
+      </button>
+      <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
+        <DialogContent className="sm:max-w-sm" showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>Log out?</DialogTitle>
+            <DialogDescription>
+              This screen will stop receiving live updates until someone logs in again.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              data-testid="confirm-logout"
+              onClick={async () => {
+                setBusy(true);
+                stopRealtime();
+                await getSupabase().auth.signOut();
+                // full page load on purpose: drops all in-memory data and sockets
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+                window.location.assign("/login");
+              }}
+            >
+              Log out
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
