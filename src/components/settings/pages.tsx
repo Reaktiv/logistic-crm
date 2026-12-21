@@ -8,11 +8,10 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/native-select";
 import { COMPANY_COLORS, CompanyTag, CompanyTagById } from "@/components/company-tag";
 import { CrudTable, type FieldDef } from "@/components/settings/crud";
-import { money } from "@/lib/format";
+import { dateInTz, formatLongDate, money } from "@/lib/format";
 import { byOrder, useApp } from "@/lib/store";
 import { getSupabase } from "@/lib/supabase/client";
 
-const sortOrder: FieldDef = { key: "sort_order", label: "Sort order", type: "integer", defaultValue: "0", align: "right" };
 const active: FieldDef = { key: "is_active", label: "Active", type: "checkbox", defaultValue: true };
 
 export function CompaniesSettings() {
@@ -75,19 +74,19 @@ export function DriversSettings() {
   const companies = useApp((s) => s.companies);
   const dispatchers = useApp((s) => s.dispatchers);
   const [companyId, setCompanyId] = useState("");
+  const today = useApp((s) => (s.now ? dateInTz(s.now, s.settings?.business_tz ?? "America/New_York") : ""));
 
   const companyList = useMemo(() => Object.values(companies).sort(byOrder), [companies]);
   const rows = useMemo(
     () =>
       Object.values(drivers)
         .filter((d) => !companyId || d.company_id === companyId)
+        // newest drivers first (by the date they joined), same day: last added first
         .sort(
           (a, b) =>
-            (companies[a.company_id]?.sort_order ?? 0) - (companies[b.company_id]?.sort_order ?? 0) ||
-            (companies[a.company_id]?.name ?? "").localeCompare(companies[b.company_id]?.name ?? "") ||
-            byOrder(a, b),
+            b.joined_on.localeCompare(a.joined_on) || b.created_at.localeCompare(a.created_at) || a.name.localeCompare(b.name),
         ),
-    [drivers, companies, companyId],
+    [drivers, companyId],
   );
 
   return (
@@ -127,7 +126,14 @@ export function DriversSettings() {
           align: "right",
           render: (r) => money(Number(r.weekly_target)),
         },
-        sortOrder,
+        {
+          key: "joined_on",
+          label: "Joined",
+          type: "date",
+          required: true,
+          defaultValue: today,
+          render: (r) => formatLongDate(String(r.joined_on)),
+        },
         active,
       ]}
     />

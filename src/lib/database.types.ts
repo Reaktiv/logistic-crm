@@ -79,14 +79,14 @@ isOneToOne: false
                   ]
                 },"drivers": {
                   Row: {
-                    "company_id": string,"created_at": string,"current_location": string | null,"dispatcher_id": string,"home_by": string | null,"home_location": string | null,"id": string,"is_active": boolean,"is_team": boolean,"name": string,"notes": string | null,"phone": string | null,"prebook": boolean,"pu_location": string | null,"ready_at": string | null,"ready_tz": string | null,"sort_order": number,"status": Database["public"]['Enums']["driver_status"],"status_updated_at": string,"updated_at": string,"weekly_target": number
+                    "company_id": string,"created_at": string,"current_location": string | null,"dispatcher_id": string,"home_by": string | null,"home_location": string | null,"id": string,"is_active": boolean,"is_team": boolean,"joined_on": string,"name": string,"notes": string | null,"phone": string | null,"prebook": boolean,"pu_location": string | null,"ready_at": string | null,"ready_tz": string | null,"sort_order": number,"status": Database["public"]['Enums']["driver_status"],"status_updated_at": string,"updated_at": string,"weekly_target": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "company_id": string,"created_at"?: string,"current_location"?: string | null,"dispatcher_id": string,"home_by"?: string | null,"home_location"?: string | null,"id"?: string,"is_active"?: boolean,"is_team"?: boolean,"name": string,"notes"?: string | null,"phone"?: string | null,"prebook"?: boolean,"pu_location"?: string | null,"ready_at"?: string | null,"ready_tz"?: string | null,"sort_order"?: number,"status"?: Database["public"]['Enums']["driver_status"],"status_updated_at"?: string,"updated_at"?: string,"weekly_target"?: number
+                    "company_id": string,"created_at"?: string,"current_location"?: string | null,"dispatcher_id": string,"home_by"?: string | null,"home_location"?: string | null,"id"?: string,"is_active"?: boolean,"is_team"?: boolean,"joined_on"?: string,"name": string,"notes"?: string | null,"phone"?: string | null,"prebook"?: boolean,"pu_location"?: string | null,"ready_at"?: string | null,"ready_tz"?: string | null,"sort_order"?: number,"status"?: Database["public"]['Enums']["driver_status"],"status_updated_at"?: string,"updated_at"?: string,"weekly_target"?: number
                   }
                   Update: {
-                    "company_id"?: string,"created_at"?: string,"current_location"?: string | null,"dispatcher_id"?: string,"home_by"?: string | null,"home_location"?: string | null,"id"?: string,"is_active"?: boolean,"is_team"?: boolean,"name"?: string,"notes"?: string | null,"phone"?: string | null,"prebook"?: boolean,"pu_location"?: string | null,"ready_at"?: string | null,"ready_tz"?: string | null,"sort_order"?: number,"status"?: Database["public"]['Enums']["driver_status"],"status_updated_at"?: string,"updated_at"?: string,"weekly_target"?: number
+                    "company_id"?: string,"created_at"?: string,"current_location"?: string | null,"dispatcher_id"?: string,"home_by"?: string | null,"home_location"?: string | null,"id"?: string,"is_active"?: boolean,"is_team"?: boolean,"joined_on"?: string,"name"?: string,"notes"?: string | null,"phone"?: string | null,"prebook"?: boolean,"pu_location"?: string | null,"ready_at"?: string | null,"ready_tz"?: string | null,"sort_order"?: number,"status"?: Database["public"]['Enums']["driver_status"],"status_updated_at"?: string,"updated_at"?: string,"weekly_target"?: number
                   }
                   Relationships: [
                     {
@@ -188,7 +188,7 @@ isOneToOne: false
                   ]
                 },"v_driver_board": {
                   Row: {
-                    "company_id": string,"company_name": string,"company_sort_order": number,"created_at": string,"current_location": string | null,"current_week_gross": number,"dispatcher_id": string,"dispatcher_name": string,"home_by": string | null,"home_location": string | null,"id": string,"is_active": boolean,"is_team": boolean,"name": string,"notes": string | null,"pct_of_target": number | null,"phone": string | null,"prebook": boolean,"pu_location": string | null,"ready_at": string | null,"ready_tz": string | null,"required": number,"sort_order": number,"status": Database["public"]['Enums']["driver_status"],"status_updated_at": string,"updated_at": string,"weekly_target": number
+                    "company_id": string,"company_name": string,"company_sort_order": number,"created_at": string,"current_location": string | null,"current_week_gross": number,"dispatcher_id": string,"dispatcher_name": string,"home_by": string | null,"home_location": string | null,"id": string,"is_active": boolean,"is_team": boolean,"joined_on": string,"name": string,"notes": string | null,"pct_of_target": number | null,"phone": string | null,"prebook": boolean,"pu_location": string | null,"ready_at": string | null,"ready_tz": string | null,"required": number,"sort_order": number,"status": Database["public"]['Enums']["driver_status"],"status_updated_at": string,"updated_at": string,"weekly_target": number
                   }
                   ComputedFields: never
                   Relationships: [
@@ -310,6 +310,7 @@ isOneToOne: false
 "id": string,
 "is_active": boolean,
 "is_team": boolean,
+"joined_on": string,
 "name": string,
 "notes": string | null,
 "phone": string | null,

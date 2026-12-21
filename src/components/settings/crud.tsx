@@ -16,7 +16,7 @@ type Row = { id: string } & Record<string, unknown>;
 export type FieldDef = {
   key: string;
   label: string;
-  type: "text" | "number" | "integer" | "checkbox" | "select" | "color";
+  type: "text" | "number" | "integer" | "checkbox" | "select" | "color" | "date";
   required?: boolean;
   /** empty input is stored as NULL */
   nullable?: boolean;
@@ -419,7 +419,8 @@ function RowForm({
               <Input
                 id={id}
                 autoComplete="off"
-                inputMode={f.type === "text" ? undefined : "decimal"}
+                type={f.type === "date" ? "date" : undefined}
+                inputMode={f.type === "text" || f.type === "date" ? undefined : "decimal"}
                 value={String(values[f.key])}
                 onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
               />
