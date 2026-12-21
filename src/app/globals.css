@@ -297,10 +297,61 @@
 .pill-wrap select:focus-visible {
   box-shadow: 0 0 0 2px #1a73e8;
 }
-/* the open list shows every choice in its own colour (falls back to plain where the OS draws the list) */
+/* The open list shows every choice in its own colour. */
 .pill-wrap option {
   font: 700 13px Arial, Helvetica, sans-serif;
   padding: 4px 8px;
+}
+/* Browsers with customizable selects (Chrome/Edge 135+): the page draws the list itself, so there
+   is no blue hover bar; the current choice gets a green tick on the left instead.
+   Other browsers keep their own list with the coloured options above. */
+@supports (appearance: base-select) {
+  .pill-wrap select,
+  .pill-wrap select::picker(select) {
+    appearance: base-select;
+  }
+  .pill-wrap select {
+    min-height: 0;
+    align-items: center;
+    justify-content: center;
+  }
+  .pill-wrap select::picker-icon {
+    display: none;
+  }
+  .pill-wrap select::picker(select) {
+    margin-top: 3px;
+    padding: 5px;
+    border: 1px solid #c7c7c7;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+  }
+  .pill-wrap option {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 128px;
+    margin: 3px 0;
+    padding: 3px 12px 3px 5px;
+    border-radius: 9999px;
+    outline-offset: 1px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .pill-wrap option::checkmark {
+    content: "\2713" / "";
+    display: grid;
+    place-items: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #fff;
+    color: #16a34a;
+    font: 900 12px Arial, Helvetica, sans-serif;
+  }
+  .pill-wrap option:not(:checked)::checkmark {
+    visibility: hidden;
+  }
 }
 .pill-ready { background: #ff0000; color: #ffffff; }
 .pill-sleep { background: #5a3286; color: #e6cff2; }
