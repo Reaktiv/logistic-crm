@@ -96,8 +96,20 @@ function Sidebar() {
           <ChevronDown className={cn("size-4 text-neutral-500 transition-transform", settingsOpen && "rotate-180")} />
         </button>
         {settingsOpen && (
-          <div id="settings-nav" className="ml-4 space-y-0.5 border-l border-neutral-300 pl-1.5">
-            {SETTINGS_NAV.map((n) => link(n.href, n.label, true))}
+          <div id="settings-nav" className="ml-[18px]">
+            {SETTINGS_NAV.map((n, i) => (
+              // tree connector: a trunk down the left side and a rounded elbow into every item
+              <div key={n.href} className="relative pt-0.5 pl-4">
+                {i < SETTINGS_NAV.length - 1 && (
+                  <span aria-hidden className="absolute top-0 bottom-0 left-0 border-l border-neutral-300" />
+                )}
+                <span
+                  aria-hidden
+                  className="absolute top-0 left-0 h-[calc(50%+1px)] w-3 rounded-bl-[10px] border-b border-l border-neutral-300"
+                />
+                {link(n.href, n.label, true)}
+              </div>
+            ))}
           </div>
         )}
       </nav>
