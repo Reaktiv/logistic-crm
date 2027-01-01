@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { companyTint } from "@/components/company-tag";
+import { DateInput } from "@/components/date-input";
 import { NativeSelect } from "@/components/native-select";
 import { applyDbChange } from "@/lib/data";
 import { getSupabase } from "@/lib/supabase/client";
@@ -20,7 +22,8 @@ export type FieldDef = {
   required?: boolean;
   /** empty input is stored as NULL */
   nullable?: boolean;
-  options?: { value: string; label: string }[];
+  /** a select shows each option in its colour, when it has one */
+  options?: { value: string; label: string; color?: string | null }[];
   defaultValue?: string | boolean;
   /** how the value is shown in the table (defaults to the raw value) */
   render?: (row: Row) => React.ReactNode;
@@ -433,20 +436,27 @@ function RowForm({
               {f.label}
             </Label>
             {f.type === "select" ? (
-              <NativeSelect id={id} value={String(values[f.key])} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}>
-                <option value="">—</option>
+              <NativeSelect
+                id={id}
+                className={cn(f.options?.some((o) => o.color) && "color-select")}
+                style={companyTint(f.options?.find((o) => o.value === values[f.key])?.color)}
+                value={String(values[f.key])}
+                onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+              >
+                <option value="" className="border-neutral-300 bg-white font-normal text-neutral-500">—</option>
                 {f.options?.map((o) => (
-                  <option key={o.value} value={o.value}>
+                  <option key={o.value} value={o.value} className="border-neutral-300 bg-white text-neutral-900" style={companyTint(o.color)}>
                     {o.label}
                   </option>
                 ))}
               </NativeSelect>
+            ) : f.type === "date" ? (
+              <DateInput id={id} value={String(values[f.key])} onChange={(date) => setValues((v) => ({ ...v, [f.key]: date }))} />
             ) : (
               <Input
                 id={id}
                 autoComplete="off"
-                type={f.type === "date" ? "date" : undefined}
-                inputMode={f.type === "text" || f.type === "date" ? undefined : "decimal"}
+                inputMode={f.type === "text" ? undefined : "decimal"}
                 value={String(values[f.key])}
                 onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
               />

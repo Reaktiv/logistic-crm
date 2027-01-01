@@ -46,6 +46,40 @@ export function formatShortInTz(iso: string | null, tz: string | null): string {
   return `${p.month}/${p.day}/${p.year} ${p.hour}:${p.minute} ${p.timeZoneName}`;
 }
 
+const dayCache = new Map<string, Intl.DateTimeFormat>();
+
+/** "Sat Aug 8 16:08 EDT" — weekday first, for the load search rows. */
+export function formatDayInTz(iso: string | null, tz: string | null): string {
+  if (!iso) return "";
+  const zone = tz || "America/New_York";
+  let f = dayCache.get(zone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZoneName: "short",
+    });
+    dayCache.set(zone, f);
+  }
+  const p: Record<string, string> = {};
+  for (const x of f.formatToParts(new Date(iso))) p[x.type] = x.value;
+  return `${p.weekday} ${p.month} ${p.day} ${p.hour}:${p.minute} ${p.timeZoneName}`;
+}
+
+/** "11h 36m", "2d 4h" — time between two moments. */
+export function duration(fromIso: string, toIso: string): string {
+  const min = Math.max(0, Math.round((new Date(toIso).getTime() - new Date(fromIso).getTime()) / 60000));
+  const d = Math.floor(min / 1440);
+  const h = Math.floor((min % 1440) / 60);
+  const m = min % 60;
+  return d > 0 ? `${d}d ${h}h` : `${h}h ${String(m).padStart(2, "0")}m`;
+}
+
 /** Value for <input type="datetime-local"> showing the wall-clock time in `tz`. */
 export function toLocalInput(iso: string | null, tz: string | null): string {
   if (!iso) return "";
@@ -127,3 +161,6 @@ export function zonedToMs(local: string, tz: string): number {
   const wall = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute));
   return asUtc - (wall - asUtc);
 }
+
+/** Same rule as normalize_load_id() in the database: upper case, no whitespace. */
+export const normalizeLoadId = (v: string) => v.replace(/\s/g, "").toUpperCase();

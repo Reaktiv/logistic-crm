@@ -2,16 +2,17 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/date-input";
 import { DateTimeInput } from "@/components/date-time-input";
+import { TimezoneSelect } from "@/components/timezone-select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { NativeSelect } from "@/components/native-select";
 import { setDriverReady, updateDriver } from "@/lib/data";
 import { ago, dateInTz, daysBetween, formatDate, formatInTz, money, relativeTime, toLocalInput } from "@/lib/format";
 import { sendDone, sendTyping, setFocus } from "@/lib/realtime";
 import { cellKey, sortedStatuses, useApp } from "@/lib/store";
-import { statusPillStyle, TIMEZONES } from "@/lib/types";
+import { statusPillStyle } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const SAVE_DEBOUNCE_MS = 400;
@@ -210,7 +211,6 @@ function ReadyEditor({
 }) {
   const [tz, setTz] = useState(readyTz ?? "America/New_York");
   const [local, setLocal] = useState(() => toLocalInput(readyAt, readyTz));
-  const zones = TIMEZONES.some((t) => t.value === tz) ? TIMEZONES : [...TIMEZONES, { label: tz, value: tz }];
   const save = async (value: string | null) => {
     if (await setDriverReady(driverId, value, tz)) onDone();
   };
@@ -224,13 +224,7 @@ function ReadyEditor({
     >
       <Label className="text-xs">Ready time</Label>
       <DateTimeInput autoFocus value={local} onChange={setLocal} />
-      <NativeSelect aria-label="ready timezone" value={tz} onChange={(e) => setTz(e.target.value)}>
-        {zones.map((t) => (
-          <option key={t.value} value={t.value}>
-            {t.label}
-          </option>
-        ))}
-      </NativeSelect>
+      <TimezoneSelect aria-label="ready timezone" value={tz} onChange={(e) => setTz(e.target.value)} />
       <div className="flex justify-between gap-2 pt-1">
         <Button type="button" variant="outline" size="sm" onClick={() => void save(null)}>
           Unknown
@@ -311,7 +305,7 @@ function HomeEditor({
       }}
     >
       <Label className="text-xs">Needs to be home by</Label>
-      <Input type="date" autoFocus value={date} onChange={(e) => setDate(e.target.value)} />
+      <DateInput autoFocus value={date} onChange={setDate} />
       <Input placeholder="Home location (City, ST)" value={location} onChange={(e) => setLocation(e.target.value)} />
       <div className="flex justify-between gap-2 pt-1">
         <Button

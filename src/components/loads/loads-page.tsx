@@ -115,19 +115,19 @@ export function LoadsPage() {
         <table className="grid-table cards" data-testid="loads">
           <thead>
             <tr>
-              <th className="num w-0">#</th>
-              <th>Load ID</th>
-              <th>PU date</th>
-              <th>PU location</th>
-              <th>DO date</th>
-              <th>DO location</th>
-              <th className="num">Miles</th>
-              <th>Driver</th>
-              <th className="num">Rate</th>
-              <th className="num">$/mile</th>
-              <th>Dispatcher</th>
-              <th>Company</th>
-              <th>Status</th>
+              <th data-col="no" className="num w-0">#</th>
+              <th data-col="id">Load ID</th>
+              <th data-col="pu_date">PU date</th>
+              <th data-col="pu_location">PU location</th>
+              <th data-col="do_date">DO date</th>
+              <th data-col="do_location">DO location</th>
+              <th data-col="miles" className="num">Miles</th>
+              <th data-col="driver">Driver</th>
+              <th data-col="rate" className="num">Rate</th>
+              <th data-col="rpm" className="num">$/mile</th>
+              <th data-col="dispatcher">Dispatcher</th>
+              <th data-col="company">Company</th>
+              <th data-col="status">Status</th>
             </tr>
           </thead>
           <tbody>

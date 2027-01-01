@@ -1,7 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Clock } from "lucide-react";
+import { ClockPicker } from "@/components/clock-picker";
+import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -42,6 +46,8 @@ export function DateTimeInput({
 }) {
   const [date, setDate] = useState(() => value.slice(0, 10));
   const [time, setTime] = useState(() => value.slice(11, 16));
+  const [clockOpen, setClockOpen] = useState(false);
+  const timeBox = useRef<HTMLDivElement>(null);
 
   // A half-typed time already counts as its completed form ("9" = 09:00), so Enter works without leaving the field.
   const emit = (d: string, t: string) => {
@@ -51,39 +57,65 @@ export function DateTimeInput({
   const badTime = time !== "" && time.length === 5 && !TIME_RE.test(time);
 
   return (
-    <div className="grid grid-cols-[1fr_4.5rem] gap-1.5 max-md:grid-cols-[1fr_5.25rem]">
-      <Input
+    <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-1.5">
+      <DateInput
         id={id}
-        type="date"
         autoFocus={autoFocus}
         value={date}
-        aria-invalid={invalid || undefined}
-        onChange={(e) => {
-          setDate(e.target.value);
-          emit(e.target.value, time);
+        invalid={invalid}
+        onChange={(d) => {
+          setDate(d);
+          emit(d, time);
         }}
       />
-      <Input
-        id={id ? `${id}_time` : undefined}
-        aria-label="Time, 24-hour"
-        title="24-hour time, e.g. 14:30"
-        placeholder="HH:MM"
-        inputMode="numeric"
-        autoComplete="off"
-        maxLength={5}
-        className="text-center tabular-nums max-md:px-1"
-        value={time}
-        aria-invalid={invalid || badTime || undefined}
-        onChange={(e) => {
-          const t = maskTime(e.target.value);
-          setTime(t);
-          emit(date, t);
-        }}
-        onBlur={() => {
-          const t = completeTime(time);
-          if (t !== time) setTime(t);
-        }}
-      />
+      <div ref={timeBox} className="relative">
+        <Input
+          id={id ? `${id}_time` : undefined}
+          aria-label="Time, 24-hour"
+          title="24-hour time, e.g. 14:30"
+          placeholder="HH:MM"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={5}
+          className="pr-7 tabular-nums max-md:pl-2"
+          value={time}
+          aria-invalid={invalid || badTime || undefined}
+          onChange={(e) => {
+            const t = maskTime(e.target.value);
+            setTime(t);
+            emit(date, t);
+          }}
+          onBlur={() => {
+            const t = completeTime(time);
+            if (t !== time) setTime(t);
+          }}
+        />
+        <Popover open={clockOpen} onOpenChange={setClockOpen}>
+          <PopoverTrigger
+            render={
+              <button
+                type="button"
+                aria-label="Open clock"
+                className="absolute inset-y-0 right-0 grid w-7 place-items-center rounded-r-lg text-neutral-500 outline-none hover:text-[#0b5394] focus-visible:text-[#0b5394]"
+              />
+            }
+          >
+            <Clock className="size-4" />
+          </PopoverTrigger>
+          <PopoverContent anchor={timeBox} align="center" className="w-auto rounded-xl p-3 font-sans">
+            {clockOpen && (
+              <ClockPicker
+                value={TIME_RE.test(completeTime(time)) ? completeTime(time) : ""}
+                onChange={(t) => {
+                  setTime(t);
+                  emit(date, t);
+                }}
+                onDone={() => setClockOpen(false)}
+              />
+            )}
+          </PopoverContent>
+        </Popover>
+      </div>
     </div>
   );
 }

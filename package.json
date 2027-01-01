@@ -12,6 +12,7 @@
     "db:reset": "supabase db reset && npm run create-user",
     "db:types": "supabase gen types typescript --local > src/lib/database.types.ts",
     "create-user": "node scripts/create-shared-user.mjs",
+    "create-user:prod": "node --env-file=.env scripts/create-shared-user.mjs",
     "test:db": "supabase test db",
     "test:e2e": "playwright test"
   },

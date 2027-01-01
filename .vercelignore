@@ -1,0 +1,11 @@
+# What `vercel deploy` must not upload: secrets, the bot (has its own deploy) and local-only files.
+.env*
+/.idea
+/.next
+node_modules
+/bulutcabot
+/e2e
+/supabase
+/test-results
+/playwright-report
+*.tsbuildinfo

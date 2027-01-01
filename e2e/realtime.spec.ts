@@ -97,7 +97,7 @@ test("a load added on one screen appears on the Update Board and Loads page of a
   await expect(a.locator("[cmdk-item]")).toHaveCount(5); // only SDH drivers
   await a.getByPlaceholder("Search driver…").fill(driver);
   await a.getByRole("option", { name: new RegExp(driver) }).click();
-  await expect(a.locator("#dispatcher")).not.toHaveValue("");
+  await a.locator("#dispatcher").selectOption({ index: 1 });
   await a.fill("#pickup_local", local(2).slice(0, 10));
   await a.fill("#pickup_local_time", local(2).slice(11));
   await a.fill("#pickup_location", "Dallas, TX");

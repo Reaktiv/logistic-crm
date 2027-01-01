@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/native-select";
-import { COMPANY_COLORS, CompanyTag, CompanyTagById } from "@/components/company-tag";
+import { COMPANY_COLORS, CompanyTag, CompanyTagById, companyTint } from "@/components/company-tag";
 import { CrudTable, type FieldDef } from "@/components/settings/crud";
 import { dateInTz, formatLongDate, money } from "@/lib/format";
 import { STATUS_COLORS, statusPillStyle } from "@/lib/types";
@@ -73,7 +73,6 @@ export function DispatchersSettings() {
 export function DriversSettings() {
   const drivers = useApp((s) => s.drivers);
   const companies = useApp((s) => s.companies);
-  const dispatchers = useApp((s) => s.dispatchers);
   const [companyId, setCompanyId] = useState("");
   const today = useApp((s) => (s.now ? dateInTz(s.now, s.settings?.business_tz ?? "America/New_York") : ""));
 
@@ -102,10 +101,16 @@ export function DriversSettings() {
       singular="driver"
       rows={rows}
       toolbar={
-        <NativeSelect aria-label="Company filter" className="ml-2 w-44" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
-          <option value="">All companies</option>
+        <NativeSelect
+          aria-label="Company filter"
+          className="color-select ml-2 w-44"
+          style={companyTint(companies[companyId]?.color)}
+          value={companyId}
+          onChange={(e) => setCompanyId(e.target.value)}
+        >
+          <option value="" className="border-neutral-300 bg-white font-normal text-neutral-900">All companies</option>
           {companyList.map((c) => (
-            <option key={c.id} value={c.id}>
+            <option key={c.id} value={c.id} className="border-neutral-300 bg-white text-neutral-900" style={companyTint(c.color)}>
               {c.name}
             </option>
           ))}
@@ -113,14 +118,7 @@ export function DriversSettings() {
       }
       fields={[
         { key: "name", label: "Name", type: "text", required: true },
-        { key: "company_id", label: "Company", type: "select", required: true, defaultValue: companyId, render: (row) => <CompanyTagById id={row.company_id as string} />, options: companyList.map((c) => ({ value: c.id, label: c.name })) },
-        {
-          key: "dispatcher_id",
-          label: "Assigned dispatcher",
-          type: "select",
-          required: true,
-          options: Object.values(dispatchers).sort(byOrder).map((d) => ({ value: d.id, label: d.name })),
-        },
+        { key: "company_id", label: "Company", type: "select", required: true, defaultValue: companyId, render: (row) => <CompanyTagById id={row.company_id as string} />, options: companyList.map((c) => ({ value: c.id, label: c.name, color: c.color })) },
         { key: "is_team", label: "Team", type: "checkbox", defaultValue: false },
         { key: "phone", label: "Phone", type: "text" },
         {

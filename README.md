@@ -94,7 +94,7 @@ npm run test:e2e    # needs the local stack running + seeded (npm run db:reset)
 2. **Supabase dashboard**
    - *Authentication → Sign In / Providers*: turn **off** "Allow new users to sign up".
    - *Realtime → Settings*: turn **off** "Allow public access" so only private (authorized) channels work.
-3. **Shared login**: run `npm run create-user` with the production URL + service role key (see §2).
+3. **Shared login**: fill in `.env` (production keys; git-ignored) and run `npm run create-user:prod` (see §2).
 4. **Vercel**: import the repo, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    (the service role key is not needed by the web app), deploy.
 5. Add companies, dispatchers and drivers under **Settings**, and check **Settings → General**
@@ -112,7 +112,7 @@ The web app (and the future bot) only call tables / views / RPCs; React contains
 | Week = Sunday 00:00 → Saturday 23:59 in the business timezone; a load belongs to the week of its pickup | `week_start_for()` — the one definition; `loads.week_start` is filled by trigger and recomputed if the timezone changes |
 | Commission % snapshot on each load | `loads_before_write` trigger → `loads.commission_pct`; `commission` and `rpm` are generated columns |
 | Duplicate load ID | `loads.load_id_norm` (uppercase, whitespace removed) is unique → error `This load already exists` (SQLSTATE `23505`) |
-| Company auto-filled from driver, dispatcher defaults to the driver's | `loads_before_write` trigger |
+| Company auto-filled from driver | `loads_before_write` trigger |
 | "Load saved" → driver becomes Covered / Prebook, PU location, ready time | `loads_after_insert_driver` trigger |
 | Status automation over time | `run_status_job()` every minute via `pg_cron` |
 | Totals (cancelled loads excluded) | views `v_driver_board`, `v_dispatcher_week` |
@@ -120,19 +120,31 @@ The web app (and the future bot) only call tables / views / RPCs; React contains
 | Board statuses (names, colours, order, "counts as ready") | table `driver_statuses`, edited in Settings → Statuses; `drivers.status` stores its `key`. The keys `covered`, `on_the_way`, `ready_today`, `not_ready` are used by the automation and cannot be deleted |
 | Access | RLS: `authenticated` = full access, `anon` = nothing; Realtime topic `crm` is private |
 
+### Telegram pickup reminders (`bulutcabot/`)
+
+A bot on Telegram's serverless platform reminds everyone who pressed `/start` before each booked load's
+pickup: 90, 60, 30 and 15 minutes by default, editable for everybody with the bot's inline buttons.
+
+- The bot's schedule (`tasks/remind`) runs every minute in the cloud and reads the booked loads of the next
+  48 hours from the **production** Supabase project; a local database is not visible to it.
+- It reads them through `bot_upcoming_loads(token)`, which opens nothing else. `npm run connect` (in
+  `bulutcabot/`) makes a new token and replaces the old one; run it once per Supabase project.
+- In `bulutcabot/`: `npm test` checks the reminder rules, `npm run deploy` deploys the bot.
+
 ### Status automation (kept deliberately simple)
 
 When a load is **added** (booked / in transit, drop-off still ahead): driver → `covered`,
-`prebook = true`, `pu_location` = pickup, `ready_at` / `ready_tz` = drop-off. Back-filled loads that
+`prebook = true`, `pu_location` = pickup, `current_location` = drop-off location, `ready_at` / `ready_tz` =
+drop-off time ("Current Location" is where the driver will be empty, so the next load is searched from there). Back-filled loads that
 are already delivered / cancelled / TONU do not touch the board. A driver who is currently rolling
 on another in-transit load stays `on_the_way` (the new load is their prebook).
 
 Every minute `run_status_job()`:
 
 1. **Pickup passed** — load `booked → in_transit`; driver `covered → on_the_way`.
-2. **Drop-off passed** — load `in_transit → delivered`; driver's `current_location` = drop-off location, then
-   - no next load: driver → `ready_today`, `prebook = false`, PU location cleared;
-   - next load booked: driver → `covered`, PU location / ready time point at the next load.
+2. **Drop-off passed** — load `in_transit → delivered`; then
+   - no next load: driver → `ready_today`, `prebook = false`, PU location cleared, `current_location` = drop-off location;
+   - next load booked: driver → `covered`, PU location / current location / ready time point at the next load.
 3. **Drop-off is today** (business timezone) with nothing else booked — driver `on_the_way → ready_today`
    (this is what "Ready (today) trucks" counts).
 
@@ -205,7 +217,7 @@ dispatcher_id = d.data["id"]
 | Book a load | RPC `add_load(p_load_id, p_driver_id, p_pickup_local, p_pickup_tz, p_pickup_location, p_dropoff_local, p_dropoff_tz, p_dropoff_location, p_miles, p_rate, p_dispatcher_id)` |
 | "Is this ID already booked?" | RPC `load_id_exists(p_load_id)` |
 | Edit / cancel a load | RPC `update_load(p_id, …, p_status)` |
-| Driver list, statuses, Current vs Required | view `v_driver_board` (filter `dispatcher_id` for "my drivers") |
+| Driver list, statuses, Current vs Required | view `v_driver_board` |
 | Change a driver's status / locations / notes | `update drivers set … where id = …` (status fields only) |
 | Set ready time | RPC `set_driver_ready(p_driver_id, p_ready_local, p_ready_tz)` (`null` time = unknown) |
 | Weekly loads | view `v_weekly_loads` (filter `week_start`, `dispatcher_id`, `driver_id`) |
@@ -225,7 +237,7 @@ try:
         "p_dropoff_location": "Sparrows Point, MD",
         "p_miles": 1194,
         "p_rate": 9000.00,
-        "p_dispatcher_id": dispatcher_id,       # omit to use the driver's assigned dispatcher
+        "p_dispatcher_id": dispatcher_id,       # required: drivers have no assigned dispatcher
     }).execute()
 except APIError as e:
     # e.code == "23505" -> "This load already exists"; "22023" -> validation message (show e.message)

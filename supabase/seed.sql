@@ -131,7 +131,7 @@ order by a.pickup_at;
 -- Drivers currently rolling on an in-transit load are "On the way".
 update public.drivers d
 set status = 'on_the_way',
-    current_location = l.pickup_location,
+    current_location = l.dropoff_location,
     pu_location = l.pickup_location,
     ready_at = l.dropoff_at,
     ready_tz = l.dropoff_tz

@@ -194,12 +194,6 @@
   background: #f4cccc;
   color: #990000;
 }
-.sheet tr.stale td:not(.notes) {
-  color: #9a9a9a;
-}
-.sheet tr.stale td .pill-wrap {
-  opacity: 0.55;
-}
 .sheet td.updated {
   font-weight: 400;
   font-size: 12px;
@@ -399,6 +393,43 @@
 }
 .grid-table tbody tr.clickable:hover td {
   background: #f0f6ff;
+}
+/* Loads: every column has its own light colour, stronger in the header. Pickup is green and
+   drop-off orange, as in the load form. (On phones loads are cards, without columns.) */
+@media (min-width: 768px) {
+  .grid-table.cards [data-col="id"] { --col: #6366f1; }
+  .grid-table.cards [data-col="pu_date"],
+  .grid-table.cards [data-col="pu_location"] { --col: #10b981; }
+  .grid-table.cards [data-col="do_date"],
+  .grid-table.cards [data-col="do_location"] { --col: #f97316; }
+  .grid-table.cards [data-col="miles"] { --col: #0ea5e9; }
+  .grid-table.cards [data-col="driver"] { --col: #a855f7; }
+  .grid-table.cards [data-col="rate"] { --col: #eab308; }
+  .grid-table.cards [data-col="rpm"] { --col: #14b8a6; }
+  .grid-table.cards [data-col="dispatcher"] { --col: #ec4899; }
+  .grid-table.cards [data-col="no"],
+  .grid-table.cards [data-col="company"],
+  .grid-table.cards [data-col="status"] { --col: #64748b; }
+  .grid-table.cards td[data-col] {
+    background: color-mix(in srgb, var(--col) 9%, white);
+  }
+  /* the location is a shade stronger than its date, so the pair still reads as two columns */
+  .grid-table.cards td[data-col="pu_location"],
+  .grid-table.cards td[data-col="do_location"] {
+    background: color-mix(in srgb, var(--col) 16%, white);
+  }
+  /* these hold coloured tags of their own */
+  .grid-table.cards td[data-col="company"],
+  .grid-table.cards td[data-col="status"] {
+    background: #fff;
+  }
+  .grid-table.cards th[data-col] {
+    background: color-mix(in srgb, var(--col) 28%, white);
+    color: color-mix(in srgb, var(--col) 45%, black);
+  }
+  .grid-table.cards tbody tr.clickable:hover td[data-col] {
+    background: color-mix(in srgb, var(--col) 26%, white);
+  }
 }
 .grid-table tr.muted td {
   color: #a3a3a3;

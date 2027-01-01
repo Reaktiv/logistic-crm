@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { TIMEZONES } from "@/lib/types";
+import { TIMEZONES, UZB_ZONE, ZONE_COLOR } from "@/lib/types";
 
 // One shared 1-second tick for all clocks.
 function subscribe(cb: () => void) {
@@ -31,21 +31,14 @@ function clock(sec: number, tz: string) {
 }
 
 // Like a map of the US: Pacific on the left, then Mountain, Central, Eastern (each one hour later).
-const ZONES_WEST_TO_EAST = [...TIMEZONES].reverse();
+// Tashkent comes last, after the US zones: the office's own time, for comparison.
+const ZONES_WEST_TO_EAST: { label: string; value: string }[] = [...[...TIMEZONES].reverse(), { label: "UZB", value: UZB_ZONE }];
 
-// The colours time-zone maps usually use: Pacific blue, Mountain coral, Central yellow, Eastern teal.
-const ZONE_COLOR: Record<string, string> = {
-  "America/Los_Angeles": "#0ea5cf",
-  "America/Denver": "#ff8272",
-  "America/Chicago": "#ecc35c",
-  "America/New_York": "#2ebfa9",
-};
-
-/** Current time in the four US zones the dispatchers work with (24-hour clock). */
+/** Current time in the four US zones the dispatchers work with, plus Uzbekistan (24-hour clock). */
 export function ZoneClocks() {
   const sec = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   return (
-    <div className="mx-auto flex items-stretch gap-1.5 max-md:order-first max-md:grid max-md:w-full max-md:grid-cols-4" data-testid="zone-clocks" aria-label="Current time in US time zones">
+    <div className="mx-auto flex items-stretch gap-1.5 max-md:order-first max-md:grid max-md:w-full max-md:grid-cols-5" data-testid="zone-clocks" aria-label="Current time in US time zones and Uzbekistan">
       {ZONES_WEST_TO_EAST.map((z) => {
         const c = sec ? clock(sec, z.value) : null;
         return (
@@ -55,8 +48,8 @@ export function ZoneClocks() {
             className="flex items-baseline justify-center gap-1.5 rounded-md px-2 py-1 text-neutral-900 max-md:gap-1 max-md:px-1 md:min-w-[6.75rem]"
             style={{ backgroundColor: ZONE_COLOR[z.value] }}
           >
-            {/* EST in winter, EDT in summer: the label follows the real zone name */}
-            <span className="text-[11px] font-bold">{c?.zone ?? z.label}</span>
+            {/* EST in winter, EDT in summer: the label follows the real zone name. Tashkent has no short name ("GMT+5"), so it keeps its label. */}
+            <span className="text-[11px] font-bold">{z.value === UZB_ZONE ? z.label : (c?.zone ?? z.label)}</span>
             <span className="text-sm font-bold tabular-nums">
               {c?.time ?? "--:--"}
               <span className="text-[11px] font-medium opacity-75 max-md:hidden">:{c?.seconds ?? "--"}</span>

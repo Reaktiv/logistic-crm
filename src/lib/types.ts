@@ -63,3 +63,15 @@ export const TIMEZONES = [
   { label: "MST", value: "America/Denver" },
   { label: "PST", value: "America/Los_Angeles" },
 ] as const;
+
+/** The office's own time, shown next to the US clocks. */
+export const UZB_ZONE = "Asia/Tashkent";
+
+/** The colours time-zone maps usually use: Pacific blue, Mountain coral, Central yellow, Eastern teal. */
+export const ZONE_COLOR: Record<string, string> = {
+  "America/Los_Angeles": "#0ea5cf",
+  "America/Denver": "#ff8272",
+  "America/Chicago": "#ecc35c",
+  "America/New_York": "#2ebfa9",
+  [UZB_ZONE]: "#b9a2f5",
+};

@@ -6,12 +6,11 @@ import { NativeSelect } from "@/components/native-select";
 import { CurrentCell, HomeCell, PrebookCell, ReadyCell, StatusCell, TextCell, UpdatedCell } from "@/components/board/cells";
 import { ZoneClocks } from "@/components/board/zone-clocks";
 import { dateInTz, formatLongDate, money } from "@/lib/format";
-import { byOrder, sortedStatuses, useApp } from "@/lib/store";
+import { byOrder, latestDispatchers, sortedStatuses, useApp } from "@/lib/store";
 import { statusPillStyle, type Driver } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { companyTint } from "@/components/company-tag";
 
-const STALE_MS = 12 * 60 * 60 * 1000;
 const QUEUE_DEFAULT_HOURS = 24;
 
 // Column widths (px) — same proportions as the Google Sheet.
@@ -35,6 +34,9 @@ export function Board() {
   const [withinHours, setWithinHours] = useState("");
   const [queue, setQueue] = useState(false);
 
+  // who booked each driver's latest load
+  const driverDispatcher = useMemo(() => latestDispatchers(loads), [loads]);
+
   const view = useMemo(() => {
     // order and "counts as ready" come from Settings -> Statuses
     const STATUS_RANK: Record<string, number> = Object.fromEntries(statusList.map((st, i) => [st.key, i]));
@@ -50,7 +52,7 @@ export function Board() {
         companies[d.company_id]?.is_active !== false &&
         (!companyId || d.company_id === companyId) &&
         (!status || d.status === status) &&
-        (!dispatcherId || d.dispatcher_id === dispatcherId) &&
+        (!dispatcherId || driverDispatcher[d.id] === dispatcherId) &&
         (queue
           ? readyKeys.has(d.status) || ((d.status === "on_the_way" || d.status === "covered") && readyBy(d, queueLimit))
           : limit === null || readyBy(d, limit)),
@@ -104,7 +106,7 @@ export function Board() {
       : [];
 
     return { groups, queueIds, counts, readyCount, gross, required, total: visible.length, companyCount: new Set(visible.map((d) => d.company_id)).size };
-  }, [drivers, companies, loads, statusList, companyId, status, dispatcherId, withinHours, queue, now]);
+  }, [drivers, companies, loads, statusList, companyId, status, dispatcherId, driverDispatcher, withinHours, queue, now]);
 
   const capacity = view.required > 0 ? `${Math.round((view.gross / view.required) * 100)}%` : "—";
   const colCount = queue ? 12 : 11;
@@ -279,15 +281,10 @@ const DriverRow = memo(function DriverRow({ id, showCompany }: { id: string; sho
   const phone = useApp((s) => s.drivers[id]?.phone ?? "");
   const required = useApp((s) => s.drivers[id]?.weekly_target ?? 0);
   const companyName = useApp((s) => s.companies[s.drivers[id]?.company_id ?? ""]?.name ?? "");
-  const dispatcherName = useApp((s) => s.dispatchers[s.drivers[id]?.dispatcher_id ?? ""]?.name ?? "");
-  const stale = useApp((s) => {
-    const at = s.drivers[id]?.status_updated_at;
-    return at ? s.now - Date.parse(at) > STALE_MS : false;
-  });
 
   return (
-    <tr className={stale ? "stale" : undefined} data-driver={name} data-driver-id={id}>
-      <td data-col="driver" title={[dispatcherName && `Dispatcher: ${dispatcherName}`, phone].filter(Boolean).join(" · ")}>
+    <tr data-driver={name} data-driver-id={id}>
+      <td data-col="driver" title={phone}>
         {name}
         {isTeam && (
           <span className="ml-1.5 rounded-sm bg-neutral-800 px-1 py-px align-middle text-[9px] font-bold tracking-wide text-white">

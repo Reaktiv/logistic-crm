@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Company, Dispatcher, Driver, Load, Settings, DriverStatusDef } from "@/lib/types";
+import { loadCounts, type Company, type Dispatcher, type Driver, type Load, type Settings, type DriverStatusDef } from "@/lib/types";
 
 /** A value someone on another screen is typing right now (not saved yet). */
 export type RemoteEdit = { value: string; clientId: string; color: string };
@@ -11,7 +11,7 @@ export type AppState = {
   connection: ConnectionState;
   /** Number of open screens (browser tabs) connected right now. */
   screens: number;
-  /** Ticks every 30s so relative times / stale rows refresh. */
+  /** Ticks every 30s so relative times refresh. */
   now: number;
   settings: Settings | null;
   /** Sunday of the current business week (from the database). */
@@ -78,4 +78,15 @@ export const byOrder = <T extends { sort_order: number; name: string }>(a: T, b:
 /** Board statuses in their Settings order. */
 export function sortedStatuses(statuses: Record<string, DriverStatusDef>): DriverStatusDef[] {
   return Object.values(statuses).sort(byOrder);
+}
+
+/** driver id -> dispatcher of the driver's latest load. Drivers are not assigned to a dispatcher themselves. */
+export function latestDispatchers(loads: Record<string, Load>): Record<string, string> {
+  const latest: Record<string, Load> = {};
+  for (const l of Object.values(loads)) {
+    if (!loadCounts(l.status)) continue;
+    const seen = latest[l.driver_id];
+    if (!seen || Date.parse(l.pickup_at) > Date.parse(seen.pickup_at)) latest[l.driver_id] = l;
+  }
+  return Object.fromEntries(Object.entries(latest).map(([driverId, l]) => [driverId, l.dispatcher_id]));
 }

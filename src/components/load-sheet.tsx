@@ -6,17 +6,18 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { DateTimeInput } from "@/components/date-time-input";
+import { TimezoneSelect } from "@/components/timezone-select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NativeSelect } from "@/components/native-select";
 import { applyDbChange } from "@/lib/data";
-import { money, toLocalInput, zonedToMs } from "@/lib/format";
+import { money, normalizeLoadId, toLocalInput, zonedToMs } from "@/lib/format";
 import { sendDone, sendTyping } from "@/lib/realtime";
-import { byOrder, closeLoadSheet, useApp } from "@/lib/store";
+import { byOrder, closeLoadSheet, latestDispatchers, useApp } from "@/lib/store";
 import { getSupabase } from "@/lib/supabase/client";
-import { LOAD_STATUSES, LOAD_STATUS_STYLE, TIMEZONES, type Load, type LoadStatus } from "@/lib/types";
+import { LOAD_STATUSES, LOAD_STATUS_STYLE, type Load, type LoadStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Centred dialog used for both "+ Add load" and editing a load from the Loads page. */
@@ -127,25 +128,30 @@ function LoadForm({ loadId }: { loadId: string | null }) {
     return () => SHARED_FIELDS.forEach((field) => sendDone("loads", loadId, field));
   }, [loadId]);
 
-  // Live duplicate check (the database is the judge).
+  // Live duplicate check, in two steps: loads already on this screen answer on the same keystroke (and
+  // when somebody else adds the ID while this form is open); the database then covers all older loads.
+  const idNorm = normalizeLoadId(f.load_id);
+  const onScreen = useApp(
+    (s) => idNorm !== "" && Object.values(s.loads).some((l) => l.id !== loadId && normalizeLoadId(l.load_id) === idNorm),
+  );
   useEffect(() => {
     const id = f.load_id.trim();
     if (!id) return;
     let cancelled = false;
     const t = setTimeout(async () => {
-      const { data } = await getSupabase().rpc("load_id_exists", {
+      const { data, error } = await getSupabase().rpc("load_id_exists", {
         p_load_id: id,
         ...(loadId ? { p_exclude_id: loadId } : {}),
       });
-      if (!cancelled) setDupCheck({ id, exists: Boolean(data) });
-    }, 200);
+      if (!cancelled && !error) setDupCheck({ id, exists: Boolean(data) });
+    }, 100);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
   }, [f.load_id, loadId]);
 
-  const duplicate = dupCheck !== null && dupCheck.id === f.load_id.trim() && dupCheck.exists;
+  const duplicate = onScreen || (dupCheck !== null && dupCheck.id === f.load_id.trim() && dupCheck.exists);
 
   const driver = drivers[f.driver_id];
   const dispatcher = dispatchers[f.dispatcher_id];
@@ -245,11 +251,6 @@ function LoadForm({ loadId }: { loadId: string | null }) {
     closeLoadSheet();
   }
 
-  const tzOptions = (current: string) =>
-    TIMEZONES.some((t) => t.value === current)
-      ? TIMEZONES
-      : [...TIMEZONES, { label: current, value: current }];
-
   return (
     <form onSubmit={onSubmit} className="flex flex-1 flex-col border-t" noValidate>
       <div className="mx-auto grid w-full max-w-5xl flex-1 content-start gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -261,6 +262,10 @@ function LoadForm({ loadId }: { loadId: string | null }) {
             placeholder="115TB8G9H"
             value={f.load_id}
             aria-invalid={Boolean(show("load_id"))}
+            className={cn(
+              duplicate &&
+                "border-red-500 bg-red-50 font-medium text-red-700 focus-visible:border-red-500 focus-visible:ring-red-300 aria-invalid:border-red-500 aria-invalid:ring-red-300",
+            )}
             onChange={(e) => set("load_id", e.target.value)}
           />
         </Field>
@@ -318,9 +323,9 @@ function LoadForm({ loadId }: { loadId: string | null }) {
             companyId={companyId}
             invalid={Boolean(show("driver_id"))}
             onChange={(id) => {
-              const d = drivers[id];
-              // dispatcher is pre-filled with the driver's assigned dispatcher (can be changed)
-              setF((prev) => ({ ...prev, driver_id: id, dispatcher_id: d?.dispatcher_id ?? prev.dispatcher_id }));
+              // dispatcher is pre-filled with the one of the driver's latest load (can be changed)
+              const dispatcherId = latestDispatchers(useApp.getState().loads)[id] ?? "";
+              setF((prev) => ({ ...prev, driver_id: id, dispatcher_id: dispatcherId }));
             }}
           />
         </Field>
@@ -343,18 +348,12 @@ function LoadForm({ loadId }: { loadId: string | null }) {
           <div className="col-span-full flex items-center gap-1.5 text-xs font-semibold tracking-wide text-emerald-800 uppercase">
             <ArrowUpFromLine className="size-3.5" /> Pickup
           </div>
-        <div className="grid grid-cols-[1fr_5.5rem] gap-3 sm:col-span-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-3 max-md:grid-cols-[minmax(0,1fr)_4.75rem] max-md:gap-2 sm:col-span-2">
           <Field label="Date & time" htmlFor="pickup_local" error={show("pickup_local")}>
             <DateTimeInput id="pickup_local" value={f.pickup_local} invalid={Boolean(show("pickup_local"))} onChange={(v) => set("pickup_local", v)} />
           </Field>
           <Field label="Timezone" htmlFor="pickup_tz">
-            <NativeSelect id="pickup_tz" value={f.pickup_tz} onChange={(e) => set("pickup_tz", e.target.value)}>
-              {tzOptions(f.pickup_tz).map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </NativeSelect>
+            <TimezoneSelect id="pickup_tz" value={f.pickup_tz} onChange={(e) => set("pickup_tz", e.target.value)} />
           </Field>
         </div>
         <Field className="sm:col-span-2" label="Location" htmlFor="pickup_location" error={show("pickup_location")}>
@@ -366,7 +365,7 @@ function LoadForm({ loadId }: { loadId: string | null }) {
           <div className="col-span-full flex items-center gap-1.5 text-xs font-semibold tracking-wide text-orange-800 uppercase">
             <ArrowDownToLine className="size-3.5" /> Drop-off
           </div>
-        <div className="grid grid-cols-[1fr_5.5rem] gap-3 sm:col-span-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-3 max-md:grid-cols-[minmax(0,1fr)_4.75rem] max-md:gap-2 sm:col-span-2">
           <Field label="Date & time" htmlFor="dropoff_local" error={show("dropoff_local")}>
             <DateTimeInput id="dropoff_local" value={f.dropoff_local} invalid={Boolean(show("dropoff_local"))} onChange={(v) => set("dropoff_local", v)} />
             {longTrip && !show("dropoff_local") && (
@@ -376,13 +375,7 @@ function LoadForm({ loadId }: { loadId: string | null }) {
             )}
           </Field>
           <Field label="Timezone" htmlFor="dropoff_tz">
-            <NativeSelect id="dropoff_tz" value={f.dropoff_tz} onChange={(e) => set("dropoff_tz", e.target.value)}>
-              {tzOptions(f.dropoff_tz).map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </NativeSelect>
+            <TimezoneSelect id="dropoff_tz" value={f.dropoff_tz} onChange={(e) => set("dropoff_tz", e.target.value)} />
           </Field>
         </div>
         <Field className="sm:col-span-2" label="Location" htmlFor="dropoff_location" error={show("dropoff_location")}>

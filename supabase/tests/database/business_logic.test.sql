@@ -1,7 +1,7 @@
 -- DB business-logic tests (pgTAP). Run with: npm run test:db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(40);
 
 -- Fixtures ------------------------------------------------------------------
 update public.settings set business_tz = 'America/New_York', default_commission_pct = 1.5;
@@ -98,9 +98,9 @@ select lives_ok(
        (now() at time zone 'America/Denver')::timestamp + interval '20 hours', 'America/Denver', 'Denver, CO', 1000, 3000) $$,
   'booking a future load works');
 select results_eq(
-  $$ select status::text, prebook, pu_location, ready_tz from public.drivers where id = '00000000-0000-0000-0000-0000000000a1' $$,
-  $$ values ('covered', true, 'Kenosha, WI', 'America/Denver') $$,
-  'new load: driver becomes covered + prebook, PU location and ready timezone are set');
+  $$ select status::text, prebook, pu_location, current_location, ready_tz from public.drivers where id = '00000000-0000-0000-0000-0000000000a1' $$,
+  $$ values ('covered', true, 'Kenosha, WI', 'Denver, CO', 'America/Denver') $$,
+  'new load: driver becomes covered + prebook; PU location, current location (= drop-off) and ready timezone are set');
 select is(
   (select ready_at from public.drivers where id = '00000000-0000-0000-0000-0000000000a1'),
   (select dropoff_at from public.loads where load_id = 'LIVE-1'),
@@ -164,6 +164,15 @@ select throws_ok($$ delete from public.driver_statuses where key = 'covered' $$,
 update public.drivers set status = 'in_the_shop' where id = '00000000-0000-0000-0000-0000000000a1';
 select throws_ok($$ delete from public.driver_statuses where key = 'in_the_shop' $$, '23503', null,
   'a status still used by a driver cannot be deleted');
+
+-- Drivers without a dispatcher --------------------------------------------------------
+select lives_ok(
+  $$ insert into public.drivers (id, name, company_id)
+     select '00000000-0000-0000-0000-0000000000af', 'No dispatcher', company_id
+     from public.drivers where id = '00000000-0000-0000-0000-0000000000a1' $$,
+  'a driver can be added without a dispatcher');
+select is((select count(*)::int from public.v_driver_board where id = '00000000-0000-0000-0000-0000000000af'),
+  1, 'and is on the board');
 
 select * from finish();
 rollback;
