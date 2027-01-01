@@ -155,15 +155,15 @@ function SearchBody({ onDone }: { onDone: () => void }) {
             onMouseEnter={() => setActive(i)}
             onClick={() => void choose(h)}
             className={cn(
-              "mb-1.5 block w-full min-w-0 overflow-hidden rounded-sm border border-neutral-200 bg-white px-4 py-2.5 text-left shadow-xs",
-              i === active && "border-neutral-400 bg-neutral-50",
+              "mb-1.5 block w-full min-w-0 overflow-hidden rounded-sm border border-sky-200 bg-sky-50 px-4 py-2.5 text-left shadow-xs",
+              i === active && "border-sky-400 bg-sky-100",
             )}
           >
             {/* one line per load: ID, stop 1 -> stop 2 with their times, distance, who hauls it */}
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <Cell className="w-32 shrink-0" top={h.load_id} bottom="Load ID" />
               <Stop n={1} place={h.pickup_location} time={formatDayInTz(h.pickup_at, h.pickup_tz)} />
-              <MoveHorizontal className="size-4 shrink-0 text-neutral-700 max-sm:hidden" aria-hidden />
+              <MoveHorizontal className="size-4 shrink-0 text-sky-700 max-sm:hidden" aria-hidden />
               <Stop n={2} place={h.dropoff_location} time={formatDayInTz(h.dropoff_at, h.dropoff_tz)} />
               <Cell className="w-20 shrink-0" top={`${Number(h.miles).toLocaleString("en-US")} mi`} bottom={duration(h.pickup_at, h.dropoff_at)} />
               <Cell
@@ -186,7 +186,7 @@ function Cell({ top, bottom, className }: { top: string; bottom: string; classNa
       <div className="truncate text-[15px] leading-5 text-neutral-900" title={top}>
         {top}
       </div>
-      <div className="truncate text-xs leading-4 text-neutral-500">{bottom}</div>
+      <div className="truncate text-xs leading-4 text-neutral-600">{bottom}</div>
     </div>
   );
 }
@@ -195,7 +195,7 @@ function Cell({ top, bottom, className }: { top: string; bottom: string; classNa
 function Stop({ n, place, time }: { n: number; place: string; time: string }) {
   return (
     <div className="flex min-w-0 flex-1 basis-40 items-center gap-2.5">
-      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#37474f] text-xs font-bold text-white">{n}</span>
+      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#0b5394] text-xs font-bold text-white">{n}</span>
       <Cell top={place} bottom={time} />
     </div>
   );
