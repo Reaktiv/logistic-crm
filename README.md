@@ -120,7 +120,9 @@ The web app (and the future bot) only call tables / views / RPCs; React contains
 | Commission % snapshot on each load | `loads_before_write` trigger → `loads.commission_pct`; `commission` and `rpm` are generated columns |
 | Duplicate load ID | `loads.load_id_norm` (uppercase, whitespace removed) is unique → error `This load already exists` (SQLSTATE `23505`) |
 | Company auto-filled from driver | `loads_before_write` trigger |
-| "Load saved" → driver becomes Covered / Prebook, PU location, ready time | `loads_after_insert_driver` trigger |
+| "Load saved" → driver becomes Covered, PU location, ready time | `loads_after_insert_driver` trigger |
+| A driver's unfinished loads cannot overlap in time | `loads_no_overlap` trigger; the form and the Loads page mark it red |
+| Prebook = the driver has at least two unfinished loads | `loads_refresh_prebook` trigger |
 | Status automation over time | `run_status_job()` every minute via `pg_cron` |
 | Totals (cancelled loads excluded) | views `v_driver_board`, `v_dispatcher_week` |
 | Audit trail | `driver_status_log`, `load_log` (triggers) |
@@ -141,16 +143,19 @@ pickup: 90, 60, 30 and 15 minutes by default, editable for everybody with the bo
 ### Status automation (kept deliberately simple)
 
 When a load is **added** (booked / in transit, drop-off still ahead): driver → `covered`,
-`prebook = true`, `pu_location` = pickup, `current_location` = drop-off location, `ready_at` / `ready_tz` =
+`pu_location` = pickup, `current_location` = drop-off location, `ready_at` / `ready_tz` =
 drop-off time ("Current Location" is where the driver will be empty, so the next load is searched from there). Back-filled loads that
-are already delivered / cancelled / TONU do not touch the board. A driver who is currently rolling
-on another in-transit load stays `on_the_way` (the new load is their prebook).
+are already delivered / cancelled / TONU do not touch the board. 
+
+**Prebook** is "Yes" when the driver has at least two unfinished loads (booked / in transit): hauling one with
+the next one booked, or a far pickup with a short load before it. It is recounted when a load is added, deleted,
+finished, cancelled or moved to another driver; a manual choice on the board stays until then.
 
 Every minute `run_status_job()`:
 
 1. **Pickup passed** — load `booked → in_transit`; driver `covered → on_the_way`.
 2. **Drop-off passed** — load `in_transit → delivered`; then
-   - no next load: driver → `ready_today`, `prebook = false`, PU location cleared, `current_location` = drop-off location;
+   - no next load: driver → `ready_today`, PU location cleared, `current_location` = drop-off location;
    - next load booked: driver → `covered`, PU location / current location / ready time point at the next load.
 3. **Drop-off is today** (business timezone) with nothing else booked — driver `on_the_way → ready_today`
    (this is what "Ready (today) trucks" counts).

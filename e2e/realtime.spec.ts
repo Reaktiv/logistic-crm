@@ -110,14 +110,34 @@ test("a load added on one screen appears on the Update Board and Loads page of a
   // Update Board on the other screen: driver is covered, PU location + week gross updated
   await expect(row.locator('select[aria-label="status"]')).toHaveValue("covered", { timeout: 3000 });
   await expect(row.locator('input[data-field="pu_location"]')).toHaveValue("Dallas, TX");
-  await expect(row.locator('select[aria-label="prebook"]')).toHaveValue("yes");
   await expect(row.locator('td[data-field="current"]')).not.toHaveText(grossBefore);
 
   // duplicate check: the same ID (different case / spaces) is rejected live
   await a.getByRole("button", { name: "Add load" }).click();
   await a.fill("#load_id", ` ${loadId.toLowerCase()} `);
   await expect(a.getByText("This load already exists")).toBeVisible();
+
+  // a second load inside the first one's hours: red at once, cannot be saved
+  await a.fill("#load_id", `${loadId}B`);
+  await a.locator("#company").selectOption({ label: "SDH" });
+  await a.getByRole("button", { name: "Driver" }).click();
+  await a.getByPlaceholder("Search driver…").fill(driver);
+  await a.getByRole("option", { name: new RegExp(driver) }).click();
+  await a.fill("#pickup_local", local(1).slice(0, 10));
+  await a.fill("#pickup_local_time", local(1).slice(11));
+  await a.fill("#dropoff_local", local(4).slice(0, 10));
+  await a.fill("#dropoff_local_time", local(4).slice(11));
+  await expect(a.getByText(`Must end before the driver's next load ${loadId}`)).toBeVisible();
+  await a.fill("#pickup_local", local(3).slice(0, 10));
+  await a.fill("#pickup_local_time", local(3).slice(11));
+  await expect(a.getByText(`Driver is still on load ${loadId}`)).toBeVisible();
   await a.keyboard.press("Escape");
+
+  // leave nothing behind: the next run books the same driver for the same hours
+  await loadsB.locator(`tr[data-load="${loadId}"]`).click();
+  await loadsB.getByRole("button", { name: "Delete" }).click();
+  await loadsB.getByTestId("confirm-delete-load").click();
+  await expect(loadsB.locator(`tr[data-load="${loadId}"]`)).toHaveCount(0);
 
   await a.context().close();
   await boardB.context().close();

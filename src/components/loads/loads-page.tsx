@@ -5,6 +5,7 @@ import { Fragment, memo, useMemo, useState } from "react";
 import { NativeSelect } from "@/components/native-select";
 import { ensureWeekLoaded } from "@/lib/data";
 import { formatShortInTz, formatWeek, money, number } from "@/lib/format";
+import { clashingIds } from "@/lib/overlap";
 import { byOrder, cellKey, openLoadSheet, useApp } from "@/lib/store";
 import { LOAD_STATUSES, LOAD_STATUS_STYLE, loadCounts, type Load, type LoadStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,9 @@ export function LoadsPage() {
   const [driverId, setDriverId] = useState("");
   const [companyId, setCompanyId] = useState("");
   const [status, setStatus] = useState<LoadStatus | "">("");
+
+  // times that clash with another load of the same driver are marked red
+  const clashes = useMemo(() => clashingIds(loads), [loads]);
 
   const groups = useMemo(() => {
     const byWeek = new Map<string, Load[]>();
@@ -137,7 +141,7 @@ export function LoadsPage() {
                   <td colSpan={13}>{formatWeek(g.weekStart)}</td>
                 </tr>
                 {g.rows.map((r) => (
-                  <LoadRow key={r.id} id={r.id} no={r.no} />
+                  <LoadRow key={r.id} id={r.id} no={r.no} badPickup={clashes.pickup.has(r.id)} badDropoff={clashes.dropoff.has(r.id)} />
                 ))}
                 <tr className="week-foot" data-week-foot={g.weekStart}>
                   <td colSpan={6}>
@@ -194,7 +198,9 @@ function LiveCell({
   );
 }
 
-const LoadRow = memo(function LoadRow({ id, no }: { id: string; no: number | null }) {
+const CLASH = { "data-clash": "", title: "Overlaps with another load of this driver. Open the load and correct the time." };
+
+const LoadRow = memo(function LoadRow({ id, no, badPickup, badDropoff }: { id: string; no: number | null; badPickup: boolean; badDropoff: boolean }) {
   const l = useApp((s) => s.loads[id]);
   const driver = useApp((s) => s.drivers[l?.driver_id ?? ""]?.name ?? "");
   const dispatcher = useApp((s) => s.dispatchers[l?.dispatcher_id ?? ""]?.name ?? "");
@@ -206,9 +212,9 @@ const LoadRow = memo(function LoadRow({ id, no }: { id: string; no: number | nul
     <tr className={cn("clickable", muted && "muted")} data-load={l.load_id} onClick={() => openLoadSheet(id)}>
       <td data-col="no" className="num text-neutral-500">{no ?? "–"}</td>
       <LiveCell loadId={id} field="load_id" col="id" className="font-medium">{l.load_id}</LiveCell>
-      <td data-col="pu_date">{formatShortInTz(l.pickup_at, l.pickup_tz)}</td>
+      <td data-col="pu_date" {...(badPickup ? CLASH : {})}>{formatShortInTz(l.pickup_at, l.pickup_tz)}</td>
       <LiveCell loadId={id} field="pickup_location" col="pu_location">{l.pickup_location}</LiveCell>
-      <td data-col="do_date">{formatShortInTz(l.dropoff_at, l.dropoff_tz)}</td>
+      <td data-col="do_date" {...(badDropoff ? CLASH : {})}>{formatShortInTz(l.dropoff_at, l.dropoff_tz)}</td>
       <LiveCell loadId={id} field="dropoff_location" col="do_location">{l.dropoff_location}</LiveCell>
       <LiveCell loadId={id} field="miles" col="miles" className="num">{number(l.miles)}</LiveCell>
       <td data-col="driver">{driver}</td>

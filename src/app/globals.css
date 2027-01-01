@@ -632,3 +632,12 @@
     box-shadow: 0 0 0 2px var(--remote-color);
   }
 }
+
+/* Loads table: a pickup / drop-off time that overlaps with another load of the same driver */
+.grid-table.cards tbody tr.clickable td[data-clash],
+.grid-table.cards tbody tr.clickable:hover td[data-clash] {
+  background-color: #fee2e2;
+  color: #b91c1c;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 2px #ef4444;
+}

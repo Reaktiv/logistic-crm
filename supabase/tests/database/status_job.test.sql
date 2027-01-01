@@ -55,8 +55,8 @@ select results_eq(
 -- 2b. drop-off passed, next load booked
 select results_eq(
   $$ select status::text, current_location, prebook, pu_location from public.drivers where id = '00000000-0000-0000-0000-0000000000a3' $$,
-  $$ values ('covered', 'Taunton, MA', true, 'Avenel, NJ') $$,
-  'drop-off passed with a next load: covered, pointing at the next pickup and the next drop-off');
+  $$ values ('covered', 'Taunton, MA', false, 'Avenel, NJ') $$,
+  'drop-off passed with a next load: covered, pointing at the next pickup and the next drop-off; one load left, so prebook off');
 select is(
   (select ready_at from public.drivers where id = '00000000-0000-0000-0000-0000000000a3'),
   (select dropoff_at from public.loads where load_id = 'JOB-A3-NEXT'),

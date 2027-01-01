@@ -181,7 +181,7 @@ export function StatusesSettings() {
         },
         {
           key: "is_ready",
-          label: "Counts as ready (Ready trucks number and Ready queue)",
+          label: "Counts as ready (Ready trucks number)",
           type: "checkbox",
           defaultValue: false,
           render: (row) => (row.is_ready ? "Yes" : ""),

@@ -16,7 +16,8 @@ export default defineConfig({
     viewport: { width: 1500, height: 900 },
     trace: "retain-on-failure",
   },
-  webServer: {
+  // E2E_BASE_URL: test a server that is already running (it must be on the local database)
+  webServer: process.env.E2E_BASE_URL ? undefined : {
     command: `npm run dev:local -- -p ${PORT}`,
     url: `http://localhost:${PORT}/login`,
     reuseExistingServer: false,

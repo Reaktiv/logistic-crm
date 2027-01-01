@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { LoadSearch } from "@/components/load-search";
 import { LoadSheet } from "@/components/load-sheet";
+import { ZoneClocks } from "@/components/zone-clocks";
 import { getSupabase } from "@/lib/supabase/client";
 import { startRealtime, stopRealtime } from "@/lib/realtime";
 import { openLoadSheet, useApp } from "@/lib/store";
@@ -46,10 +47,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className={cn("flex h-full", mobile && "flex-col")}>
       {mobile ? <MobileNav /> : <Sidebar />}
-      <main className="min-w-0 flex-1 overflow-auto bg-white">
-        {!ready && <p className="p-6 text-sm text-muted-foreground">Loading…</p>}
-        <div hidden={!ready}>{children}</div>
-      </main>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {/* outside the scrolling area: the clocks stay in view on every page */}
+        <ZoneClocks />
+        <main className="min-h-0 flex-1 overflow-auto bg-white">
+          {!ready && <p className="p-6 text-sm text-muted-foreground">Loading…</p>}
+          <div hidden={!ready}>{children}</div>
+        </main>
+      </div>
       <LoadSheet />
     </div>
   );

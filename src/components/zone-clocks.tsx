@@ -34,18 +34,18 @@ function clock(sec: number, tz: string) {
 // Tashkent comes last, after the US zones: the office's own time, for comparison.
 const ZONES_WEST_TO_EAST: { label: string; value: string }[] = [...[...TIMEZONES].reverse(), { label: "UZB", value: UZB_ZONE }];
 
-/** Current time in the four US zones the dispatchers work with, plus Uzbekistan (24-hour clock). */
+/** Bar above every page (see AppShell): current time in the four US zones the dispatchers work with, plus Uzbekistan (24-hour clock). */
 export function ZoneClocks() {
   const sec = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   return (
-    <div className="mx-auto flex items-stretch gap-1.5 max-md:order-first max-md:grid max-md:w-full max-md:grid-cols-5" data-testid="zone-clocks" aria-label="Current time in US time zones and Uzbekistan">
+    <div className="flex shrink-0 items-stretch justify-center gap-1.5 border-b bg-white px-3 py-2 max-md:grid max-md:grid-cols-5 max-md:px-2 max-md:py-1.5" data-testid="zone-clocks" aria-label="Current time in US time zones and Uzbekistan">
       {ZONES_WEST_TO_EAST.map((z) => {
         const c = sec ? clock(sec, z.value) : null;
         return (
           <div
             key={z.value}
             title={z.value}
-            className="flex items-baseline justify-center gap-1.5 rounded-md px-2 py-1 text-neutral-900 max-md:gap-1 max-md:px-1 md:min-w-[6.75rem]"
+            className="flex items-baseline justify-center gap-1.5 rounded-md px-2 py-1 text-neutral-900 max-md:flex-col max-md:items-center max-md:gap-0 max-md:px-1 max-md:py-0.5 max-md:leading-tight md:min-w-[6.75rem]"
             style={{ backgroundColor: ZONE_COLOR[z.value] }}
           >
             {/* EST in winter, EDT in summer: the label follows the real zone name. Tashkent has no short name ("GMT+5"), so it keeps its label. */}

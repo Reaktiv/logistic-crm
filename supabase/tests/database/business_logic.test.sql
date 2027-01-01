@@ -1,7 +1,7 @@
 -- DB business-logic tests (pgTAP). Run with: npm run test:db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(40);
+select plan(58);
 
 -- Fixtures ------------------------------------------------------------------
 update public.settings set business_tz = 'America/New_York', default_commission_pct = 1.5;
@@ -30,7 +30,7 @@ select is(
 select is(
   (public.add_load('WEEK-EDGE-2', '00000000-0000-0000-0000-0000000000a2',
      '2026-12-19 22:30', 'America/Chicago', 'Dallas, TX',
-     '2026-12-20 10:00', 'America/Chicago', 'Austin, TX', 200, 800)).week_start,
+     '2026-12-19 23:30', 'America/Chicago', 'Austin, TX', 200, 800)).week_start,
   date '2026-12-13', 'one hour earlier is Saturday 23:30 ET: previous week');
 
 -- changing the business timezone re-assigns existing loads
@@ -99,8 +99,8 @@ select lives_ok(
   'booking a future load works');
 select results_eq(
   $$ select status::text, prebook, pu_location, current_location, ready_tz from public.drivers where id = '00000000-0000-0000-0000-0000000000a1' $$,
-  $$ values ('covered', true, 'Kenosha, WI', 'Denver, CO', 'America/Denver') $$,
-  'new load: driver becomes covered + prebook; PU location, current location (= drop-off) and ready timezone are set');
+  $$ values ('covered', false, 'Kenosha, WI', 'Denver, CO', 'America/Denver') $$,
+  'new load: driver becomes covered, a single load is not a prebook; PU location, current location (= drop-off) and ready timezone are set');
 select is(
   (select ready_at from public.drivers where id = '00000000-0000-0000-0000-0000000000a1'),
   (select dropoff_at from public.loads where load_id = 'LIVE-1'),
@@ -151,6 +151,51 @@ values ('NEXT-1', '00000000-0000-0000-0000-0000000000a2', now() + interval '8 ho
         now() + interval '20 hours', 'America/New_York', 'C, TX', 300, 900);
 select is((select status from public.drivers where id = '00000000-0000-0000-0000-0000000000a2'), 'covered',
   'booking the next load covers a driver who is still on the way');
+
+-- Prebook = at least two unfinished loads
+create function pg_temp.pb(p text) returns boolean language sql as
+  $$ select prebook from public.drivers where id = ('00000000-0000-0000-0000-0000000000' || p)::uuid $$;
+select is(pg_temp.pb('a2'), true, 'hauling one load with the next one booked: prebook on');
+update public.loads set status = 'in_transit' where load_id = 'NEXT-1';
+select is(pg_temp.pb('a2'), true, 'starting the next load keeps it on');
+update public.loads set status = 'delivered' where load_id = 'HAUL-1';
+select is(pg_temp.pb('a2'), false, 'one of the two delivered: prebook off');
+update public.drivers set prebook = true where id = '00000000-0000-0000-0000-0000000000a2';
+update public.loads set rate = 950, pickup_location = 'Z, TX' where load_id = 'NEXT-1';
+select is(pg_temp.pb('a2'), true, 'a manual choice survives an unrelated edit of the load');
+-- a far pickup booked first, then a short load before it
+insert into public.loads (load_id, driver_id, pickup_at, pickup_tz, pickup_location, dropoff_at, dropoff_tz, dropoff_location, miles, rate)
+values ('FAR-1', '00000000-0000-0000-0000-0000000000a1', now() + interval '20 hours', 'America/New_York', 'A, TX', now() + interval '40 hours', 'America/New_York', 'B, TX', 900, 2500);
+select is(pg_temp.pb('a1'), false, 'one far load: prebook off');
+insert into public.loads (load_id, driver_id, pickup_at, pickup_tz, pickup_location, dropoff_at, dropoff_tz, dropoff_location, miles, rate)
+values ('SHORT-1', '00000000-0000-0000-0000-0000000000a1', now() + interval '2 hours', 'America/New_York', 'A, TX', now() + interval '7 hours', 'America/New_York', 'B, TX', 200, 600);
+select is(pg_temp.pb('a1'), true, 'a short load before it: prebook on');
+update public.loads set status = 'cancelled' where load_id = 'SHORT-1';
+select is(pg_temp.pb('a1'), false, 'the short load cancelled: prebook off');
+update public.loads set status = 'booked' where load_id = 'SHORT-1';
+update public.loads set driver_id = '00000000-0000-0000-0000-0000000000a2' where load_id = 'SHORT-1';
+select results_eq($$ select pg_temp.pb('a1'), pg_temp.pb('a2') $$, $$ values (false, true) $$,
+  'moving a load to another driver recounts both');
+delete from public.loads where load_id = 'SHORT-1';
+select is(pg_temp.pb('a2'), false, 'deleting a load recounts');
+insert into public.loads (load_id, driver_id, pickup_at, pickup_tz, pickup_location, dropoff_at, dropoff_tz, dropoff_location, miles, rate, status)
+values ('OLD-1', '00000000-0000-0000-0000-0000000000a2', now() - interval '30 hours', 'America/New_York', 'A, TX', now() - interval '9 hours', 'America/New_York', 'B, TX', 200, 600, 'delivered');
+select is(pg_temp.pb('a2'), false, 'a finished load does not count');
+
+-- A driver's unfinished loads cannot overlap. a1 has FAR-1 from +20h to +40h.
+create function pg_temp.book(p_id text, p_from int, p_to int, p_status text default 'booked') returns void language sql as $$
+  insert into public.loads (load_id, driver_id, pickup_at, pickup_tz, pickup_location, dropoff_at, dropoff_tz, dropoff_location, miles, rate, status)
+  values (p_id, '00000000-0000-0000-0000-0000000000a1', now() + make_interval(hours => p_from), 'America/Chicago', 'A, TX',
+          now() + make_interval(hours => p_to), 'America/New_York', 'B, TX', 100, 500, p_status::public.load_status) $$;
+select throws_like($$ select pg_temp.book('OV-1', 10, 21) $$, '%overlap%FAR-1%', 'drop-off after the next pickup is refused');
+select throws_like($$ select pg_temp.book('OV-2', 39, 50) $$, '%overlap%FAR-1%', 'pickup before the previous drop-off is refused');
+select throws_like($$ select pg_temp.book('OV-3', 10, 50) $$, '%overlap%FAR-1%', 'a load around another one is refused');
+select lives_ok($$ select pg_temp.book('OV-4', 10, 20) $$, 'ending exactly at the next pickup is fine');
+select throws_like($$ update public.loads set dropoff_at = now() + interval '25 hours' where load_id = 'OV-4' $$, '%overlap%FAR-1%',
+  'moving a drop-off past the next pickup is refused');
+select lives_ok($$ select pg_temp.book('OV-5', 22, 30, 'cancelled') $$, 'a cancelled load may overlap');
+select throws_like($$ update public.loads set status = 'booked' where load_id = 'OV-5' $$, '%overlap%FAR-1%', 'but it cannot be reopened');
+select lives_ok($$ update public.loads set rate = 1 where load_id = 'OV-5' $$, 'other edits are not affected');
 
 -- 6. Editable driver statuses (Settings -> Statuses) ---------------------------------
 insert into public.driver_statuses (name, color) values ('In the Shop!', '#ea580c');

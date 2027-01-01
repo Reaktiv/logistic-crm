@@ -13,7 +13,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NativeSelect } from "@/components/native-select";
 import { applyDbChange } from "@/lib/data";
-import { money, normalizeLoadId, toLocalInput, zonedToMs } from "@/lib/format";
+import { formatShortInTz, money, normalizeLoadId, toLocalInput, zonedToMs } from "@/lib/format";
+import { findClashes, isOpen } from "@/lib/overlap";
 import { sendDone, sendTyping } from "@/lib/realtime";
 import { byOrder, closeLoadSheet, latestDispatchers, useApp } from "@/lib/store";
 import { getSupabase } from "@/lib/supabase/client";
@@ -165,30 +166,49 @@ function LoadForm({ loadId }: { loadId: string | null }) {
     load && load.dispatcher_id === f.dispatcher_id ? load.commission_pct : (dispatcher?.commission_pct ?? null);
   const commission = rate > 0 && pct != null ? (rate * pct) / 100 : null;
 
+  // A driver cannot be on two loads at once (the database refuses it too).
+  const allLoads = useApp((s) => s.loads);
+  const pickupMs = f.pickup_local ? zonedToMs(f.pickup_local, f.pickup_tz) : NaN;
+  const dropoffMs = f.dropoff_local ? zonedToMs(f.dropoff_local, f.dropoff_tz) : NaN;
+  const clash = findClashes(isOpen(f) ? Object.values(allLoads) : [], f.driver_id, loadId, pickupMs, dropoffMs);
+
+  // "live" errors show as soon as they are known; the rest after Save
+  const live = new Set<keyof FormState>();
   const errors: Partial<Record<keyof FormState, string>> = {};
   if (!f.load_id.trim()) errors.load_id = "Load ID is required";
-  else if (duplicate) errors.load_id = "This load already exists";
+  else if (duplicate) {
+    errors.load_id = "This load already exists";
+    live.add("load_id");
+  }
   const companyError = !companyId ? "Choose a company" : undefined;
   if (!f.driver_id) errors.driver_id = "Choose a driver";
   if (!f.dispatcher_id) errors.dispatcher_id = "Choose a dispatcher";
   if (!f.pickup_local) errors.pickup_local = "Pickup date & time is required";
+  else if (clash.before) {
+    errors.pickup_local = `Driver is still on load ${clash.before.load_id} until ${formatShortInTz(clash.before.dropoff_at, clash.before.dropoff_tz)}`;
+    live.add("pickup_local");
+  }
   if (!f.pickup_location.trim()) errors.pickup_location = "Pickup location is required";
   if (!f.dropoff_local) errors.dropoff_local = "Drop-off date & time is required";
-  else if (f.pickup_local && zonedToMs(f.dropoff_local, f.dropoff_tz) <= zonedToMs(f.pickup_local, f.pickup_tz))
+  else if (dropoffMs <= pickupMs) {
     errors.dropoff_local = "Drop-off must be after pickup";
+    live.add("dropoff_local");
+  } else if (clash.after) {
+    errors.dropoff_local = `Must end before the driver's next load ${clash.after.load_id}, pickup ${formatShortInTz(clash.after.pickup_at, clash.after.pickup_tz)}`;
+    live.add("dropoff_local");
+  }
   if (!f.dropoff_location.trim()) errors.dropoff_location = "Drop-off location is required";
   // Not an error, just a nudge: a trip this long is almost always a wrong date (usually the year).
   const tripDays =
     f.pickup_local && f.dropoff_local
-      ? (zonedToMs(f.dropoff_local, f.dropoff_tz) - zonedToMs(f.pickup_local, f.pickup_tz)) / 86_400_000
+      ? (dropoffMs - pickupMs) / 86_400_000
       : 0;
   const longTrip = tripDays > LONG_TRIP_DAYS ? `Drop-off is ${Math.round(tripDays)} days after pickup — check the dates and the year.` : null;
   if (!isNumber(f.miles) || miles <= 0) errors.miles = "Numbers only, greater than 0";
   if (!isNumber(f.rate) || rate <= 0) errors.rate = "Numbers only, e.g. 2528.75";
   const valid = Object.keys(errors).length === 0;
-  // "already exists" and "after pickup" show as soon as they are known; the rest after Save.
   const show = (key: keyof FormState) =>
-    submitted || errors[key] === "This load already exists" || errors[key] === "Drop-off must be after pickup"
+    submitted || live.has(key)
       ? errors[key]
       : (key === "miles" || key === "rate") && f[key] && errors[key]
         ? errors[key]
