@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The Telegram bot is its own project (plain JS for the tgcloud runtime).
+    "bulutcabot/**",
   ]),
 ]);
 

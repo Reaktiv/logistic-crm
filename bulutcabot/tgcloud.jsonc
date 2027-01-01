@@ -1,0 +1,9 @@
+{
+  // This bot has no Mini App.
+  "static": false,
+  // Cron, 5 fields, UTC.
+  "schedules": {
+    "pickup-reminders": { "task": "remind", "cron": "* * * * *" }
+  },
+  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json"
+}

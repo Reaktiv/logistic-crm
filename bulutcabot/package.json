@@ -1,0 +1,14 @@
+{
+  "name": "bulutcabot",
+  "private": true,
+  "devDependencies": {
+    "@tgcloud/cli": "^0.3.0"
+  },
+  "scripts": {
+    "deploy": "tgcloud push",
+    "status": "tgcloud status",
+    "run": "tgcloud run",
+    "test": "node --test scripts/reminders.test.mjs",
+    "connect": "node --env-file=../.env scripts/connect.mjs"
+  }
+}
