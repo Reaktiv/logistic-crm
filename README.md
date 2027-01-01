@@ -21,32 +21,39 @@ Requirements: Node 20+, Docker (for the local Supabase stack).
 npm install
 npm run db:start                 # starts local Supabase (first run downloads images)
 npx supabase status -o env       # prints ANON_KEY and SERVICE_ROLE_KEY
-cp .env.example .env.local       # paste the two keys, choose the shared login password
+                                 # put them in .env as the LOCAL_ variables below
 npm run db:reset                 # migrations + seed data + creates the shared login
-npm run dev                      # http://localhost:3000
+npm run dev:local                # http://localhost:3000 on the local database
 ```
 
-Sign in with `SHARED_LOGIN_EMAIL` / `SHARED_LOGIN_PASSWORD` from `.env.local`.
+Sign in with `LOCAL_SHARED_LOGIN_EMAIL` / `LOCAL_SHARED_LOGIN_PASSWORD` from `.env`.
+
+**`npm run dev` works with the live database**: what you change there changes on the live site too.
 Supabase Studio (table editor, logs) runs at http://127.0.0.1:54323.
 
 ### Environment variables
+
+There is one file, `.env` (git-ignored). The plain names are the live site; the same names with a `LOCAL_`
+prefix are the local database and are used by `dev:local`, `create-user`, `db:reset` and `test:e2e`.
 
 | Variable | Used by | Purpose |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | browser + server | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | browser + server | public key; it can do nothing without signing in |
-| `SUPABASE_SERVICE_ROLE_KEY` | `npm run create-user` only | admin key. **Never** expose it to the browser. The web app itself does not need it |
-| `SHARED_LOGIN_EMAIL`, `SHARED_LOGIN_PASSWORD` | `npm run create-user`, e2e test | the one shared account |
+| `SUPABASE_SERVICE_ROLE_KEY` | `npm run create-user`, `create-user:prod` | admin key. **Never** expose it to the browser. The web app itself does not need it |
+| `SHARED_LOGIN_EMAIL`, `SHARED_LOGIN_PASSWORD` | `npm run create-user`, `create-user:prod`, e2e test | the one shared account |
+| `BOT_TOKEN`, `BOT_USERNAME` | — | the Telegram bot |
 
 ### Scripts
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` / `build` / `start` | Next.js |
+| `npm run dev` / `build` / `start` | Next.js on the live database |
+| `npm run dev:local` | Next.js on the local database |
 | `npm run db:start` / `db:stop` | local Supabase stack |
 | `npm run db:reset` | re-apply all migrations, seed, re-create the shared login |
 | `npm run db:types` | regenerate `src/lib/database.types.ts` from the schema |
-| `npm run create-user` | create the shared login, or change its password |
+| `npm run create-user:prod` / `create-user` | create the shared login, or change its password (live / local) |
 | `npm run test:db` | database logic tests (pgTAP) |
 | `npm run test:e2e` | Playwright realtime test (two browser contexts) |
 
@@ -57,10 +64,10 @@ password. Public sign-up is disabled, so the account can only be created with th
 
 ```bash
 # create it, or change the password later (same command)
-SHARED_LOGIN_EMAIL=dispatch@yourcompany.com SHARED_LOGIN_PASSWORD='new-strong-password' npm run create-user
+npm run create-user:prod
 ```
 
-(Values are read from `.env.local` when not passed inline. You can also do this in the Supabase
+(Set `SHARED_LOGIN_EMAIL` and `SHARED_LOGIN_PASSWORD` in `.env` first. You can also do this in the Supabase
 dashboard: *Authentication → Users*.) Sessions are long-lived — office computers stay signed in
 until someone presses **Logout**. To sign everyone out, change the password and use
 *Authentication → Users → Sign out user* in the dashboard.

@@ -1,15 +1,8 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
 
-// The shared login comes from .env.local (same values `npm run create-user` used).
-const env = Object.fromEntries(
-  readFileSync(".env.local", "utf8")
-    .split("\n")
-    .filter((l) => l.includes("="))
-    .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
-);
-const EMAIL = process.env.SHARED_LOGIN_EMAIL ?? env.SHARED_LOGIN_EMAIL;
-const PASSWORD = process.env.SHARED_LOGIN_PASSWORD ?? env.SHARED_LOGIN_PASSWORD;
+// `npm run test:e2e` passes the local login from .env (see scripts/with-local-db.mjs).
+const EMAIL = process.env.SHARED_LOGIN_EMAIL!;
+const PASSWORD = process.env.SHARED_LOGIN_PASSWORD!;
 
 async function openScreen(browser: Browser): Promise<Page> {
   const context = await browser.newContext(); // separate context = separate office computer

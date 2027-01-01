@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:local": "node scripts/with-local-db.mjs next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -11,10 +12,10 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset && npm run create-user",
     "db:types": "supabase gen types typescript --local > src/lib/database.types.ts",
-    "create-user": "node scripts/create-shared-user.mjs",
+    "create-user": "node scripts/with-local-db.mjs node scripts/create-shared-user.mjs",
     "create-user:prod": "node --env-file=.env scripts/create-shared-user.mjs",
     "test:db": "supabase test db",
-    "test:e2e": "playwright test"
+    "test:e2e": "node scripts/with-local-db.mjs playwright test"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

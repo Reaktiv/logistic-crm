@@ -1,10 +1,11 @@
 // Creates (or updates the password of) the ONE shared login account.
-// Usage: npm run create-user            -> reads .env.local
+// Usage: npm run create-user:prod       -> the live site, values from .env
+//        npm run create-user            -> the local database, LOCAL_ values from .env
 //        SHARED_LOGIN_EMAIL=... SHARED_LOGIN_PASSWORD=... npm run create-user
 import { createClient } from "@supabase/supabase-js";
 import { existsSync, readFileSync } from "node:fs";
 
-for (const file of [".env.local", ".env"]) {
+for (const file of [".env"]) {
   if (!existsSync(file)) continue;
   for (const line of readFileSync(file, "utf8").split("\n")) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
